@@ -15,6 +15,7 @@ button.sec{background:#444}
 #player{width:100%;background:#000;text-align:center}
 #player iframe{width:100%;height:56vw;max-height:70vh;border:0}
 #msg{padding:8px 12px;color:#ccc;font-size:16px}
+#rx{padding:0 12px 8px;color:#7c7;font-size:14px}
 #favs{padding:8px 12px}
 .fav{background:#2a2a2a;border-radius:6px;padding:12px;margin:6px 0;overflow:hidden;font-size:18px}
 .fav span{float:left;width:70%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -29,16 +30,21 @@ button.sec{background:#444}
 </div>
 <div id="player"></div>
 <div id="msg">Pegá un link de YouTube (o de lista de reproducción) y tocá Ver.</div>
+<div id="rx">Esperando videos del celular...</div>
 <div id="favs"></div>
 
 <script>
 (function () {
   var KEY = 'yt_ipad_favs';
+  var TOPIC = 'shb-ipad-k7q2x9m4vw3p';
   var urlEl = document.getElementById('url');
   var playerEl = document.getElementById('player');
   var msgEl = document.getElementById('msg');
+  var rxEl = document.getElementById('rx');
   var favsEl = document.getElementById('favs');
   var current = null;
+  var lastId = null;
+  var first = true;
 
   function parse(s) {
     s = (s || '').replace(/^\s+|\s+$/g, '');
@@ -53,13 +59,13 @@ button.sec{background:#444}
 
   function embedSrc(p) {
     var base = 'https://www.youtube-nocookie.com/embed/';
-    if (p.type === 'list') return base + 'videoseries?list=' + p.id + '&playsinline=1';
-    return base + p.id + '?playsinline=1&rel=0' + (p.list ? '&list=' + p.list : '');
+    if (p.type === 'list') return base + 'videoseries?list=' + p.id + '&playsinline=1&autoplay=1';
+    return base + p.id + '?playsinline=1&rel=0&autoplay=1' + (p.list ? '&list=' + p.list : '');
   }
 
   function play(p) {
     current = p;
-    playerEl.innerHTML = '<iframe src="' + embedSrc(p) + '" allowfullscreen webkit-playsinline></iframe>';
+    playerEl.innerHTML = '<iframe src="' + embedSrc(p) + '" allow="autoplay" allowfullscreen webkit-playsinline></iframe>';
     msgEl.innerHTML = 'Si no arranca, tocá el video. Si dice "no disponible", <a style="color:#fff" href="https://m.youtube.com/watch?v=' +
       (p.type === 'video' ? p.id : '') + '">abrilo en YouTube</a>.';
   }
@@ -101,7 +107,40 @@ button.sec{background:#444}
     else if (a[i]) { play(a[i].p); window.scrollTo(0, 0); }
   };
 
+  /* Recibir videos desde el celular */
+  function next() { setTimeout(poll, 3000); }
+  function poll() {
+    var x = new XMLHttpRequest();
+    var since = lastId ? lastId : 'latest';
+    x.open('GET', 'https://ntfy.sh/' + TOPIC + '/json?poll=1&since=' + since);
+    x.timeout = 15000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if (x.status === 200) {
+        rxEl.innerHTML = 'Conectado. Esperando videos del celular...';
+        var lines = x.responseText.split('\n'), i, m, last = null;
+        for (i = 0; i < lines.length; i++) {
+          if (!lines[i]) continue;
+          try { m = JSON.parse(lines[i]); } catch (e) { continue; }
+          if (m.event !== 'message') continue;
+          lastId = m.id; last = m;
+        }
+        if (last && !first) {
+          var p = parse(last.message);
+          if (p) { urlEl.value = last.message; play(p); window.scrollTo(0, 0); }
+        }
+        first = false;
+      } else {
+        rxEl.innerHTML = 'Sin conexión con el celular. Reintentando...';
+      }
+      next();
+    };
+    x.ontimeout = function () { };
+    x.send();
+  }
+
   render();
+  poll();
 })();
 </script>
 </body>
