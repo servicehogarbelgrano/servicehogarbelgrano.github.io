@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Control iPad</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+body{margin:0;padding:16px;background:#111;color:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif}
+h2{margin-top:0}
+input{width:100%;box-sizing:border-box;font-size:18px;padding:14px;border:0;border-radius:8px;margin-bottom:12px}
+button{width:100%;font-size:20px;padding:14px;border:0;border-radius:8px;background:#e62117;color:#fff}
+#st{margin-top:14px;font-size:17px;color:#ccc}
+</style>
+</head>
+<body>
+<h2>Mandar video al iPad</h2>
+<input id="u" type="text" placeholder="Pegá el link de YouTube" autocapitalize="off" autocorrect="off">
+<button id="b">Mandar al iPad</button>
+<div id="st"></div>
+<script>
+(function () {
+  var TOPIC = 'shb-ipad-k7q2x9m4vw3p';
+  var u = document.getElementById('u');
+  var st = document.getElementById('st');
+  document.getElementById('b').onclick = function () {
+    var link = u.value.replace(/^\s+|\s+$/g, '');
+    if (!link) { st.textContent = 'Primero pegá un link.'; return; }
+    st.textContent = 'Enviando...';
+    var x = new XMLHttpRequest();
+    x.open('POST', 'https://ntfy.sh/' + TOPIC);
+    x.setRequestHeader('Content-Type', 'text/plain');
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if (x.status >= 200 && x.status < 300) { st.textContent = 'Enviado. En unos segundos aparece en el iPad.'; u.value = ''; }
+      else { st.textContent = 'No se pudo enviar. Revisá internet y probá de nuevo.'; }
+    };
+    x.send(link);
+  };
+})();
+</script>
+</body>
+</html>
