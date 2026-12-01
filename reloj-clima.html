@@ -88,9 +88,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#semana .sd .dn{font-size:2.6vh}#semana .sd .dd{font-size:4.4vh}#semana .sd.hoy .dn{font-size:3.2vh}#semana .sd.hoy .dd{font-size:6.5vh}#semana .sd .fx{font-size:1.9vh}}
 #ferAviso{display:none;position:fixed;left:8vw;right:8vw;bottom:16vh;background:#b02a2a;color:#fff;border-radius:16px;padding:2.5vh 3vw;text-align:center;font-size:4vw;z-index:9;box-shadow:0 4px 20px rgba(0,0,0,.6)}
 @media (orientation:landscape){#ferAviso{font-size:4vh}}
-#rchip{position:fixed;top:45vh;left:1.5vw;background:#1a1a1a;color:#fff;border-radius:50%;width:9vw;height:9vw;line-height:9vw;text-align:center;font-size:4.5vw;z-index:5;border:1px solid #333;opacity:.7}
-@media (orientation:landscape){#rchip{width:9vh;height:9vh;line-height:9vh;font-size:4.5vh}}
-#rchip.on{background:#1d5fa8;border-color:#4a8ad6;opacity:1}
+#rchip{position:fixed;top:1.5vh;left:30vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
+@media (orientation:landscape){#rchip{font-size:3.4vh;padding:1vh 2vw}}
+#rchip.on{background:#1d5fa8;border-color:#4a8ad6}
 #rpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:10;text-align:center;padding:5vh 5vw;box-sizing:border-box;overflow:auto}
 #rpanel .rb{display:block;margin:1.4vh auto;max-width:520px;padding:2.4vh 4vw;border-radius:16px;background:#1f2a38;color:#fff;font-size:5vw}
 @media (orientation:landscape){#rpanel .rb{font-size:4.5vh;padding:1.8vh 3vw}}
@@ -482,7 +482,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     sem.innerHTML = h;
     // Proximos feriados y cumples, debajo de la fecha
     var ev = '';
-    for (var e2 = 0; e2 < 8; e2++) {
+    for (var e2 = 0; e2 < 1; e2++) {
       var de = new Date(hoy.getTime() + e2 * 86400000), fe = FER[key(de)], ce = CUM[(de.getMonth() + 1) + '-' + de.getDate()];
       var cuando = e2 === 0 ? 'Hoy' : e2 === 1 ? 'Mañana' : D[de.getDay()] + ' ' + de.getDate() + '/' + (de.getMonth() + 1);
       if (ce) ev += '<div class="ec">&#127874; ' + cuando + ': cumple de ' + ce.join(' y ') + '</div>';
@@ -624,6 +624,12 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   $('rpanel').addEventListener('click', function () { programarCierre(10); }, true);
   $('rpanel').addEventListener('touchstart', function () { programarCierre(10); }, true);
   $('rchip').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('rpanel').style.display = 'block'; programarCierre(10); };
+  function ubicar() {
+    var f = document.getElementById('fchip');
+    if (f) $('rchip').style.left = (f.offsetLeft + f.offsetWidth + 10) + 'px';
+  }
+  ubicar(); setTimeout(ubicar, 500);
+  window.addEventListener('resize', ubicar); window.addEventListener('orientationchange', function () { setTimeout(ubicar, 300); });
   pintar();
 })();
 </script>
