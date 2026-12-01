@@ -90,8 +90,6 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#ferAviso{font-size:4vh}}
 #rchip{position:fixed;top:1.5vh;left:30vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
 @media (orientation:landscape){#rchip{font-size:3.4vh;padding:1vh 2vw}}
-#cchip{position:fixed;top:1.5vh;left:50vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
-@media (orientation:landscape){#cchip{font-size:3.4vh;padding:1vh 2vw}}
 #rchip.on{background:#1d5fa8;border-color:#4a8ad6}
 #rpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:10;text-align:center;padding:5vh 5vw;box-sizing:border-box;overflow:auto}
 #rpanel .rb{display:block;margin:1.4vh auto;max-width:520px;padding:2.4vh 4vw;border-radius:16px;background:#1f2a38;color:#fff;font-size:5vw}
@@ -99,7 +97,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 #rpanel .rb.sel{background:#1d5fa8}
 #restado{color:#aaa;font-size:3.6vw;min-height:1.3em;margin:1vh 0 2vh}
 @media (orientation:landscape){#restado{font-size:3.4vh}}
-body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #cchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
+body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
 #err{color:#f88;text-align:center;font-size:3vw;margin-top:1vh;min-height:1em}
 @media (orientation:landscape){#err{font-size:3vh}}
 </style>
@@ -131,7 +129,6 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #cchip,body.noch
 </div>
 
 <div id="rchip">&#128251;</div>
-<div id="cchip">&#128247;</div>
 <div id="rpanel">
   <div style="font-size:6vh">&#128251; Radio</div>
   <div id="restado">Tocá una radio</div>
@@ -547,17 +544,20 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #cchip,body.noch
 // Radio: busca el stream de cada radio en radio-browser.info y prueba hasta que una suene
 (function () {
   var RADIOS = [
-    { n: 'Aspen 102.3', q: 'Aspen' },
-    { n: 'La 100', q: 'La 100' },
-    { n: 'Radio Mitre', q: 'Mitre' },
-    { n: 'Rock & Pop', q: 'Rock & Pop' },
-    { n: 'Metro 95.1', q: 'Metro 95' }
+    { n: 'Aspen 102.3', q: 'Aspen', s: 'ASPEN.mp3' },
+    { n: 'La 100', q: 'La 100', s: 'FM999_56.mp3' },
+    { n: 'Radio Mitre', q: 'Mitre', s: 'AM790_56.mp3' },
+    { n: 'Rock & Pop', q: 'Rock & Pop', s: 'ROCKANDPOP.mp3' },
+    { n: 'Metro 95.1', q: 'Metro 95', s: 'METRO.mp3' }
   ];
   var SERVERS = ['https://de1.api.radio-browser.info', 'https://de2.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://nl1.api.radio-browser.info'];
   var $ = function (id) { return document.getElementById(id); };
   var audio = $('raudio'), actual = -1, intento = 0;
   var SILENCIO = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU2LjM2LjEwMAAAAAAAAAAAAAAA//OEAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6urq6v////////////////////////////////8AAAAATGF2YzU2LjQxAAAAAAAAAAAAAAAAJAAAAAAAAAAAASDs90hvAAAAAAAAAAAAAAAAAAAA//MUZAAAAAGkAAAAAAAAA0gAAAAATEFN//MUZAMAAAGkAAAAAAAAA0gAAAAARTMu//MUZAYAAAGkAAAAAAAAA0gAAAAAOTku//MUZAkAAAGkAAAAAAAAA0gAAAAANVVV';
-  var cache = {}; try { cache = JSON.parse(localStorage.getItem('radios') || '{}'); } catch (e) {}
+  // stream oficial de cada radio (StreamTheWorld, MP3 por https)
+  function oficial(i) { return 'https://playerservices.streamtheworld.com/api/livestream-redirect/' + RADIOS[i].s; }
+  var buscado = false;
+  try { localStorage.removeItem('radios'); } catch (e) {}
 
   function estado(t) { $('restado').innerHTML = t; }
   function pintar() {
@@ -590,38 +590,38 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #cchip,body.noch
   }
   function probar(i, urls, n) {
     if (i !== actual) return;
-    if (n >= urls.length) { estado('No pude hacer sonar ' + RADIOS[i].n + '. Probá otra.'); actual = -1; pintar(); return; }
+    if (n >= urls.length) {
+      if (!buscado) { buscado = true; buscarYProbar(i); return; }
+      estado('No pude hacer sonar ' + RADIOS[i].n + '. Probá otra.'); actual = -1; pintar();
+      try { audio.pause(); } catch (e) {}
+      return;
+    }
     estado('Conectando ' + RADIOS[i].n + '...');
-    var listo = false;
-    function fallo() { if (listo || i !== actual) return; listo = true; probar(i, urls, n + 1); }
+    var listo = false, mio = ++intento;
+    function fallo() { if (listo || i !== actual || mio !== intento) return; listo = true; probar(i, urls, n + 1); }
     audio.onplaying = function () {
-      if (i !== actual) return; listo = true;
+      if (i !== actual || mio !== intento) return; listo = true;
       estado('&#9654; Sonando ' + RADIOS[i].n);
       programarCierre(3);
-      cache[RADIOS[i].q] = urls[n]; try { localStorage.setItem('radios', JSON.stringify(cache)); } catch (e) {}
     };
     audio.onerror = fallo;
-    setTimeout(function () { if (!listo && i === actual && audio.paused) fallo(); }, 12000);
+    // si en 15 segundos no empezó a sonar, probar la siguiente (antes se quedaba en "Conectando")
+    setTimeout(function () { if (!listo && i === actual) fallo(); }, 15000);
     audio.src = urls[n];
     try { var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
   }
   function tocar(i) {
-    actual = i; pintar();
-    var guardada = cache[RADIOS[i].q];
-    // play() tiene que salir del toque: arrancar con la guardada si hay
-    if (guardada) { probar(i, [guardada], 0); audio.onerror = function () { buscarYProbar(i); }; }
-    else {
-      // desbloquear el audio en iOS con el mismo toque (sonido mudo), despues buscar el stream
-      try { audio.src = SILENCIO; var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
-      buscarYProbar(i);
-    }
+    actual = i; buscado = false; pintar();
+    // play() tiene que salir del mismo toque (iOS): arrancar directo con el stream oficial
+    // si el iPad viejo no acepta el https, prueba la misma radio por http
+    probar(i, [oficial(i), oficial(i).replace('https:', 'http:')], 0);
   }
   function buscarYProbar(i) {
     if (i !== actual) return;
     estado('Buscando ' + RADIOS[i].n + '...');
     buscar(i, 0, function (urls) { probar(i, urls, 0); }, function () { estado('No encontré ' + RADIOS[i].n + ' (sin internet?)'); actual = -1; pintar(); });
   }
-  $('rstop').onclick = function () { actual = -1; try { audio.pause(); } catch (e) {} audio.removeAttribute('src'); try { audio.load(); } catch (e) {} estado('Radio apagada'); pintar(); };
+  $('rstop').onclick = function () { actual = -1; intento++; try { audio.pause(); } catch (e) {} audio.removeAttribute('src'); try { audio.load(); } catch (e) {} estado('Radio apagada'); pintar(); };
   var cierre = null;
   function cerrar() { clearTimeout(cierre); $('rpanel').style.display = 'none'; }
   function programarCierre(seg) { clearTimeout(cierre); cierre = setTimeout(cerrar, seg * 1000); }
@@ -639,23 +639,7 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #cchip,body.noch
   function ubicar() {
     var f = document.getElementById('fchip');
     if (f) $('rchip').style.left = (f.offsetLeft + f.offsetWidth + 10) + 'px';
-    var r = $('rchip'); $('cchip').style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px';
   }
-  // Camara: intenta abrir la app de EZVIZ
-  $('cchip').onclick = function (e) {
-    if (e && e.stopPropagation) e.stopPropagation();
-    var t0 = new Date().getTime();
-    window.location.href = 'ezviz://';
-    setTimeout(function () {
-      if (new Date().getTime() - t0 < 2500 && !document.hidden) {
-        var a = document.getElementById('ferAviso');
-        a.style.background = '#333';
-        a.innerHTML = 'No pude abrir la app de EZVIZ desde acá.<br>Abrila desde su ícono.';
-        a.style.display = 'block';
-        setTimeout(function () { a.style.display = 'none'; }, 5000);
-      }
-    }, 2000);
-  };
   ubicar(); setTimeout(ubicar, 500);
   window.addEventListener('resize', ubicar); window.addEventListener('orientationchange', function () { setTimeout(ubicar, 300); });
   pintar();
