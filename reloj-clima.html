@@ -428,7 +428,8 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
     x.send(JSON.stringify({ p_clave: clave }));
   }
   cargar();
-  setInterval(cargar, 60000);
+  setInterval(cargar, 30000);   // lo que mandes desde el celular aparece en menos de medio minuto
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) cargar(); });
 })();
 </script>
 <script>
@@ -536,7 +537,8 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
   }
   pintar();
   var y = new Date().getFullYear(); bajar(y); bajar(y + 1);
-  bajarCum(); setInterval(bajarCum, 30 * 60000);
+  bajarCum(); setInterval(bajarCum, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) bajarCum(); });
   setInterval(pintar, 60000);
 })();
 </script>
@@ -544,18 +546,26 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
 // Radio: busca el stream de cada radio en radio-browser.info y prueba hasta que una suene
 (function () {
   var RADIOS = [
-    { n: 'Aspen 102.3', q: 'Aspen', s: 'ASPEN.mp3' },
-    { n: 'La 100', q: 'La 100', s: 'FM999_56.mp3' },
-    { n: 'Radio Mitre', q: 'Mitre', s: 'AM790_56.mp3' },
-    { n: 'Rock & Pop', q: 'Rock & Pop', s: 'ROCKANDPOP.mp3' },
-    { n: 'Metro 95.1', q: 'Metro 95', s: 'METRO.mp3' }
+    { n: 'Aspen 102.3', q: 'Aspen', s: 'ASPEN.mp3', h: 'ASPENAAC.m3u8' },
+    { n: 'La 100', q: 'La 100', s: 'FM999_56.mp3', h: 'FM999_56AAC.m3u8' },
+    { n: 'Radio Mitre', q: 'Mitre', s: 'AM790_56.mp3', h: 'AM790_56AAC.m3u8' },
+    { n: 'Rock & Pop', q: 'Rock & Pop', s: 'ROCKANDPOP.mp3', h: 'ROCKANDPOPAAC.m3u8' },
+    { n: 'Metro 95.1', q: 'Metro 95', s: 'METRO.mp3', h: 'METROAAC.m3u8' }
   ];
   var SERVERS = ['https://de1.api.radio-browser.info', 'https://de2.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://nl1.api.radio-browser.info'];
   var $ = function (id) { return document.getElementById(id); };
   var audio = $('raudio'), actual = -1, intento = 0;
   var SILENCIO = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU2LjM2LjEwMAAAAAAAAAAAAAAA//OEAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6urq6v////////////////////////////////8AAAAATGF2YzU2LjQxAAAAAAAAAAAAAAAAJAAAAAAAAAAAASDs90hvAAAAAAAAAAAAAAAAAAAA//MUZAAAAAGkAAAAAAAAA0gAAAAATEFN//MUZAMAAAGkAAAAAAAAA0gAAAAARTMu//MUZAYAAAGkAAAAAAAAA0gAAAAAOTku//MUZAkAAAGkAAAAAAAAA0gAAAAANVVV';
   // stream oficial de cada radio (StreamTheWorld, MP3 por https)
-  function oficial(i) { return 'https://playerservices.streamtheworld.com/api/livestream-redirect/' + RADIOS[i].s; }
+  var STW = 'https://playerservices.streamtheworld.com/api/livestream-redirect/';
+  function oficial(i) { return STW + RADIOS[i].s; }
+  // El iPad (Safari) reproduce mejor el formato HLS de Apple que el MP3 continuo
+  var hls = false; try { hls = !!audio.canPlayType && audio.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) {}
+  function opciones(i) {
+    var l = [oficial(i), oficial(i).replace('https:', 'http:')];
+    if (hls) l.unshift(STW + RADIOS[i].h);
+    return l;
+  }
   var buscado = false;
   try { localStorage.removeItem('radios'); } catch (e) {}
 
@@ -592,13 +602,18 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
     if (i !== actual) return;
     if (n >= urls.length) {
       if (!buscado) { buscado = true; buscarYProbar(i); return; }
-      estado('No pude hacer sonar ' + RADIOS[i].n + '. Probá otra.'); actual = -1; pintar();
+      estado('No pude hacer sonar ' + RADIOS[i].n + '.<br><small style="color:#888">' + (window.ultimoErrorRadio || '') + '</small>'); actual = -1; pintar();
       try { audio.pause(); } catch (e) {}
       return;
     }
-    estado('Conectando ' + RADIOS[i].n + '...');
+    estado('Conectando ' + RADIOS[i].n + '... (' + (n + 1) + ')');
     var listo = false, mio = ++intento;
-    function fallo() { if (listo || i !== actual || mio !== intento) return; listo = true; probar(i, urls, n + 1); }
+    function fallo() {
+      if (listo || i !== actual || mio !== intento) return; listo = true;
+      var er = audio.error ? ' error ' + audio.error.code : '';
+      try { window.ultimoErrorRadio = (n + 1) + er + ' red ' + audio.networkState + ' listo ' + audio.readyState; } catch (e) {}
+      probar(i, urls, n + 1);
+    }
     audio.onplaying = function () {
       if (i !== actual || mio !== intento) return; listo = true;
       estado('&#9654; Sonando ' + RADIOS[i].n);
@@ -606,15 +621,14 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
     };
     audio.onerror = fallo;
     // si en 15 segundos no empezó a sonar, probar la siguiente (antes se quedaba en "Conectando")
-    setTimeout(function () { if (!listo && i === actual) fallo(); }, 15000);
+    setTimeout(function () { if (!listo && i === actual) fallo(); }, 10000);
     audio.src = urls[n];
     try { var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
   }
   function tocar(i) {
     actual = i; buscado = false; pintar();
     // play() tiene que salir del mismo toque (iOS): arrancar directo con el stream oficial
-    // si el iPad viejo no acepta el https, prueba la misma radio por http
-    probar(i, [oficial(i), oficial(i).replace('https:', 'http:')], 0);
+    probar(i, opciones(i), 0);
   }
   function buscarYProbar(i) {
     if (i !== actual) return;
