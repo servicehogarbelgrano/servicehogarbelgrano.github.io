@@ -88,9 +88,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#semana .sd .dn{font-size:2.6vh}#semana .sd .dd{font-size:4.4vh}#semana .sd.hoy .dn{font-size:3.2vh}#semana .sd.hoy .dd{font-size:6.5vh}#semana .sd .fx{font-size:1.9vh}}
 #ferAviso{display:none;position:fixed;left:8vw;right:8vw;bottom:16vh;background:#b02a2a;color:#fff;border-radius:16px;padding:2.5vh 3vw;text-align:center;font-size:4vw;z-index:9;box-shadow:0 4px 20px rgba(0,0,0,.6)}
 @media (orientation:landscape){#ferAviso{font-size:4vh}}
-#rchip{position:fixed;top:8.5vh;left:2vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
-@media (orientation:landscape){#rchip{font-size:3.4vh;padding:1vh 2vw;top:9vh}}
-#rchip.on{background:#1d5fa8;border-color:#4a8ad6}
+#rchip{position:fixed;top:45vh;left:1.5vw;background:#1a1a1a;color:#fff;border-radius:50%;width:9vw;height:9vw;line-height:9vw;text-align:center;font-size:4.5vw;z-index:5;border:1px solid #333;opacity:.7}
+@media (orientation:landscape){#rchip{width:9vh;height:9vh;line-height:9vh;font-size:4.5vh}}
+#rchip.on{background:#1d5fa8;border-color:#4a8ad6;opacity:1}
 #rpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:10;text-align:center;padding:5vh 5vw;box-sizing:border-box;overflow:auto}
 #rpanel .rb{display:block;margin:1.4vh auto;max-width:520px;padding:2.4vh 4vw;border-radius:16px;background:#1f2a38;color:#fff;font-size:5vw}
 @media (orientation:landscape){#rpanel .rb{font-size:4.5vh;padding:1.8vh 3vw}}
@@ -127,7 +127,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   <div id="err"></div>
 </div>
 
-<div id="rchip">&#128251; Radio</div>
+<div id="rchip">&#128251;</div>
 <div id="rpanel">
   <div style="font-size:6vh">&#128251; Radio</div>
   <div id="restado">Tocá una radio</div>
@@ -562,7 +562,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     var b = $('rlista').children;
     for (var j = 0; j < b.length; j++) b[j].onclick = function () { tocar(parseInt(this.getAttribute('data-i'), 10)); };
     $('rchip').className = actual >= 0 ? 'on' : '';
-    $('rchip').innerHTML = actual >= 0 ? '&#128251; ' + RADIOS[actual].n : '&#128251; Radio';
+    $('rchip').innerHTML = '&#128251;';
   }
   function buscar(i, srv, ok, mal) {
     if (srv >= SERVERS.length) { mal(); return; }
@@ -592,6 +592,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     audio.onplaying = function () {
       if (i !== actual) return; listo = true;
       estado('&#9654; Sonando ' + RADIOS[i].n);
+      programarCierre(3);
       cache[RADIOS[i].q] = urls[n]; try { localStorage.setItem('radios', JSON.stringify(cache)); } catch (e) {}
     };
     audio.onerror = fallo;
@@ -616,8 +617,13 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     buscar(i, 0, function (urls) { probar(i, urls, 0); }, function () { estado('No encontré ' + RADIOS[i].n + ' (sin internet?)'); actual = -1; pintar(); });
   }
   $('rstop').onclick = function () { actual = -1; try { audio.pause(); } catch (e) {} audio.removeAttribute('src'); try { audio.load(); } catch (e) {} estado('Radio apagada'); pintar(); };
-  $('rcerrar').onclick = function () { $('rpanel').style.display = 'none'; };
-  $('rchip').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('rpanel').style.display = 'block'; };
+  var cierre = null;
+  function cerrar() { clearTimeout(cierre); $('rpanel').style.display = 'none'; }
+  function programarCierre(seg) { clearTimeout(cierre); cierre = setTimeout(cerrar, seg * 1000); }
+  $('rcerrar').onclick = cerrar;
+  $('rpanel').addEventListener('click', function () { programarCierre(10); }, true);
+  $('rpanel').addEventListener('touchstart', function () { programarCierre(10); }, true);
+  $('rchip').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('rpanel').style.display = 'block'; programarCierre(10); };
   pintar();
 })();
 </script>
