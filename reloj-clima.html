@@ -43,6 +43,18 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 .h .hr{font-size:2.7vw;color:#6ab0ff;margin-top:.4vh}
 .h .hv{font-size:2.5vw;color:#888;margin-top:.2vh}
 @media (orientation:landscape){.h .hh{font-size:3vh}.h .hi{font-size:6vh}.h .ht{font-size:4vh}.h .hr{font-size:2.7vh}.h .hv{font-size:2.5vh}}
+#tchip{position:fixed;top:1.5vh;right:2vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
+@media (orientation:landscape){#tchip{font-size:3.4vh;padding:1vh 2vw}}
+#tchip.run{background:#0a6;border-color:#0c8}
+#tchip.ring{background:#d22;border-color:#f66}
+#tpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.94);z-index:10;text-align:center;padding:5vh 5vw;box-sizing:border-box;overflow:auto}
+#tdisp{font-size:20vw;font-weight:200;line-height:1.1;margin-top:3vh}
+@media (orientation:landscape){#tdisp{font-size:26vh}}
+#tmsg{color:#aaa;font-size:3.6vw;min-height:1.2em;margin-bottom:2vh}
+@media (orientation:landscape){#tmsg{font-size:3.6vh}}
+.tb{display:inline-block;margin:1vh 1.2vw;padding:2.2vh 5vw;border-radius:16px;background:#2a2a2a;color:#fff;font-size:5vw;min-width:18vw}
+@media (orientation:landscape){.tb{font-size:5vh;padding:2vh 3vw;min-width:12vw}}
+.tb.g{background:#0a6}.tb.r{background:#c33}.tb.b{background:#357}
 #err{color:#f88;text-align:center;font-size:3vw;margin-top:1vh;min-height:1em}
 @media (orientation:landscape){#err{font-size:3vh}}
 </style>
@@ -67,6 +79,23 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     <div id="vdays" style="display:none"></div>
   </div>
   <div id="err"></div>
+</div>
+
+<div id="tchip">&#9201; Temporizador</div>
+<div id="tpanel">
+  <div id="tmsg">Elegí un tiempo y arranca solo</div>
+  <div id="tdisp">00:00</div>
+  <div style="margin-top:3vh">
+    <span class="tb" data-m="1">1 min</span><span class="tb" data-m="3">3 min</span><span class="tb" data-m="5">5 min</span>
+    <span class="tb" data-m="10">10 min</span><span class="tb" data-m="15">15 min</span><span class="tb" data-m="30">30 min</span>
+    <span class="tb" data-m="60">1 h</span>
+  </div>
+  <div style="margin-top:2vh">
+    <span class="tb b" id="tplus">+1 min</span>
+    <span class="tb g" id="tpause">Pausar</span>
+    <span class="tb r" id="tstop">Parar</span>
+  </div>
+  <div style="margin-top:2vh"><span class="tb" id="tclose">Cerrar</span></div>
 </div>
 
 <script>
@@ -155,6 +184,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     $('vdays').innerHTML = html;
   }
 
+  var fails = 0, lastOk = 0;
   function load() {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
       '&current=temperature_2m,apparent_temperature,weather_code' +
@@ -169,13 +199,18 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
       if (xhr.status === 200) {
         try {
           data = JSON.parse(xhr.responseText);
+          fails = 0; lastOk = new Date().getTime();
           $('err').innerHTML = '';
           render();
         } catch (e) { $('err').innerHTML = 'No pude leer el clima'; }
       } else {
-        var cod = xhr.status === 0 ? '0 = sin respuesta/certificado' : xhr.status;
-        $('err').innerHTML = (data ? 'Sin conexión, mostrando el último dato' : 'No pude cargar el clima') + ' (código ' + cod + ')';
-        setTimeout(load, 60000);
+        fails++;
+        var cod = xhr.status === 0 ? '0' : xhr.status;
+        var viejo = !data || (new Date().getTime() - lastOk) > 60 * 60 * 1000;
+        if (fails >= 3 && viejo) {
+          $('err').innerHTML = (data ? 'Clima desactualizado' : 'No pude cargar el clima') + ' (c\u00f3digo ' + cod + ')';
+        }
+        setTimeout(load, fails < 3 ? 5000 : 60000);
       }
     };
     xhr.send();
@@ -186,6 +221,79 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     $('vnow').style.display = showDays ? 'none' : 'block';
     $('vdays').style.display = showDays ? 'block' : 'none';
   };
+
+
+  // ---------- Temporizador ----------
+  var tEnd = 0, tLeft = 0, tRun = false, tRing = false, ringTimer = null, ringCount = 0, ctx = null, lastTxt = '';
+  function unlock() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      g.gain.value = 0; o.connect(g); g.connect(ctx.destination);
+      o.start(0); o.stop(ctx.currentTime + 0.05);
+    } catch (e) {}
+  }
+  function beep() {
+    try {
+      if (!ctx) return;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.35;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(0); o.stop(ctx.currentTime + 0.35);
+    } catch (e) {}
+  }
+  function fmt(ms) {
+    var t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    return (h > 0 ? h + ':' + pad(m) : pad(m)) + ':' + pad(sec);
+  }
+  function tUpdate() {
+    var left = tRun ? tEnd - new Date().getTime() : tLeft;
+    if (tRun && left <= 0) { finish(); left = 0; }
+    var txt = tRing ? '¡Tiempo!' : fmt(left);
+    if (txt !== lastTxt) {
+      lastTxt = txt;
+      $('tdisp').innerHTML = tRing ? '¡Tiempo!' : txt;
+      $('tchip').innerHTML = tRing ? '⏰ ¡Tiempo!' : (tRun || tLeft > 0 ? '⏱ ' + txt : '⏱ Temporizador');
+    }
+    $('tchip').className = tRing ? 'ring' : (tRun ? 'run' : '');
+    $('tpause').innerHTML = tRun ? 'Pausar' : 'Seguir';
+    $('tmsg').innerHTML = tRing ? 'Tocá Parar para silenciar' : (tRun ? 'Corriendo...' : (tLeft > 0 ? 'En pausa' : 'Elegí un tiempo y arranca solo'));
+  }
+  function tStart(ms) { unlock(); tRing = false; stopRing(); tLeft = ms; tEnd = new Date().getTime() + ms; tRun = true; lastTxt = ''; tUpdate(); }
+  function finish() {
+    tRun = false; tLeft = 0; tRing = true; ringCount = 0; lastTxt = '';
+    $('tpanel').style.display = 'block';
+    beep();
+    ringTimer = setInterval(function () { ringCount++; beep(); if (ringCount > 120) stopRing(); }, 1000);
+  }
+  function stopRing() { if (ringTimer) { clearInterval(ringTimer); ringTimer = null; } }
+  function tStop() { stopRing(); tRing = false; tRun = false; tLeft = 0; lastTxt = ''; tUpdate(); }
+
+  $('tchip').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); unlock(); $('tpanel').style.display = 'block'; tUpdate(); };
+  $('tclose').onclick = function () { $('tpanel').style.display = 'none'; };
+  $('tstop').onclick = function () { tStop(); };
+  $('tplus').onclick = function () {
+    unlock();
+    if (tRing) { tStop(); }
+    if (tRun) { tEnd += 60000; } else { tLeft += 60000; if (tLeft === 60000) { tStart(60000); return; } }
+    lastTxt = ''; tUpdate();
+  };
+  $('tpause').onclick = function () {
+    unlock();
+    if (tRing) { tStop(); return; }
+    if (tRun) { tLeft = tEnd - new Date().getTime(); tRun = false; }
+    else if (tLeft > 0) { tEnd = new Date().getTime() + tLeft; tRun = true; }
+    lastTxt = ''; tUpdate();
+  };
+  var presets = document.querySelectorAll('.tb[data-m]');
+  for (var q = 0; q < presets.length; q++) {
+    presets[q].onclick = function () { tStart(parseInt(this.getAttribute('data-m'), 10) * 60000); };
+  }
+  setInterval(tUpdate, 250);
+  tUpdate();
 
   tick();
   setInterval(tick, 1000);
