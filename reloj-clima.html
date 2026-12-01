@@ -13,6 +13,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#clock{font-size:22vh}}
 #date{text-align:center;font-size:4vw;color:#aaa;margin-top:1vh}
 @media (orientation:landscape){#date{font-size:4.5vh}}
+#recs{text-align:center;margin-top:1.2vh}
+#recs div{display:inline-block;background:#3a2f00;color:#ffd54a;border-radius:12px;padding:.8vh 2.5vw;margin:.5vh 1vw;font-size:3.6vw}
+@media (orientation:landscape){#recs div{font-size:3.6vh}}
 #card{margin-top:4vh;background:#161616;border-radius:22px;padding:3vh 4vw;-webkit-flex:1;flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
 #now{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
 #ico{font-size:14vw;margin-right:4vw;line-height:1}
@@ -68,6 +71,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 <div id="wrap">
   <div id="clock">--:--</div>
   <div id="date">&nbsp;</div>
+  <div id="recs"></div>
   <div id="card">
     <div id="vnow">
       <div id="now">
@@ -347,6 +351,34 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   document.addEventListener('touchstart', reiniciar, true);
   document.addEventListener('click', reiniciar, true);
   reiniciar();
+})();
+</script>
+<script>
+// Recordatorios mandados desde el celular (subir.html)
+(function () {
+  var URL_SB = 'https://nizfiopjozvncfsmajnf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pemZpb3Bqb3p2bmNmc21ham5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwODIzMjcsImV4cCI6MjExMTY1ODMyN30.7sF3ep9WoZzTHL5ZRihdZYSaBeXe_t8mmmhK8xvm0ac';
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function cargar() {
+    var clave = ''; try { clave = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
+    if (!clave) return;
+    var x = new XMLHttpRequest();
+    x.open('POST', URL_SB + '/rest/v1/rpc/listar_recordatorios', true);
+    x.setRequestHeader('apikey', ANON); x.setRequestHeader('Authorization', 'Bearer ' + ANON);
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 10000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || x.status !== 200) return;
+      try {
+        var l = JSON.parse(x.responseText), h = '';
+        for (var i = 0; i < l.length && i < 4; i++) h += '<div>&#128204; ' + esc(l[i].texto) + '</div>';
+        document.getElementById('recs').innerHTML = h;
+      } catch (e) {}
+    };
+    x.send(JSON.stringify({ p_clave: clave }));
+  }
+  cargar();
+  setInterval(cargar, 60000);
 })();
 </script>
 </body>
