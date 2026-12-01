@@ -88,6 +88,15 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#semana .sd .dn{font-size:2.6vh}#semana .sd .dd{font-size:4.4vh}#semana .sd.hoy .dn{font-size:3.2vh}#semana .sd.hoy .dd{font-size:6.5vh}#semana .sd .fx{font-size:1.9vh}}
 #ferAviso{display:none;position:fixed;left:8vw;right:8vw;bottom:16vh;background:#b02a2a;color:#fff;border-radius:16px;padding:2.5vh 3vw;text-align:center;font-size:4vw;z-index:9;box-shadow:0 4px 20px rgba(0,0,0,.6)}
 @media (orientation:landscape){#ferAviso{font-size:4vh}}
+#rchip{position:fixed;top:8.5vh;left:2vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
+@media (orientation:landscape){#rchip{font-size:3.4vh;padding:1vh 2vw;top:9vh}}
+#rchip.on{background:#1d5fa8;border-color:#4a8ad6}
+#rpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:10;text-align:center;padding:5vh 5vw;box-sizing:border-box;overflow:auto}
+#rpanel .rb{display:block;margin:1.4vh auto;max-width:520px;padding:2.4vh 4vw;border-radius:16px;background:#1f2a38;color:#fff;font-size:5vw}
+@media (orientation:landscape){#rpanel .rb{font-size:4.5vh;padding:1.8vh 3vw}}
+#rpanel .rb.sel{background:#1d5fa8}
+#restado{color:#aaa;font-size:3.6vw;min-height:1.3em;margin:1vh 0 2vh}
+@media (orientation:landscape){#restado{font-size:3.4vh}}
 #err{color:#f88;text-align:center;font-size:3vw;margin-top:1vh;min-height:1em}
 @media (orientation:landscape){#err{font-size:3vh}}
 </style>
@@ -118,6 +127,15 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   <div id="err"></div>
 </div>
 
+<div id="rchip">&#128251; Radio</div>
+<div id="rpanel">
+  <div style="font-size:6vh">&#128251; Radio</div>
+  <div id="restado">Tocá una radio</div>
+  <div id="rlista"></div>
+  <span class="rb" id="rstop" style="background:#c33">&#9632; Apagar radio</span>
+  <span class="rb" id="rcerrar" style="background:#333">Cerrar</span>
+</div>
+<audio id="raudio" preload="none"></audio>
 <div id="fchip">&#128444; Fotos</div>
 <div id="fotos"></div>
 <div id="tchip">&#9201; Temporizador</div>
@@ -518,6 +536,89 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   var y = new Date().getFullYear(); bajar(y); bajar(y + 1);
   bajarCum(); setInterval(bajarCum, 30 * 60000);
   setInterval(pintar, 60000);
+})();
+</script>
+<script>
+// Radio: busca el stream de cada radio en radio-browser.info y prueba hasta que una suene
+(function () {
+  var RADIOS = [
+    { n: 'Aspen 102.3', q: 'Aspen' },
+    { n: 'La 100', q: 'La 100' },
+    { n: 'Radio Mitre', q: 'Mitre' },
+    { n: 'Rock & Pop', q: 'Rock & Pop' },
+    { n: 'Metro 95.1', q: 'Metro 95' }
+  ];
+  var SERVERS = ['https://de1.api.radio-browser.info', 'https://de2.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://nl1.api.radio-browser.info'];
+  var $ = function (id) { return document.getElementById(id); };
+  var audio = $('raudio'), actual = -1, intento = 0;
+  var SILENCIO = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU2LjM2LjEwMAAAAAAAAAAAAAAA//OEAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6urq6v////////////////////////////////8AAAAATGF2YzU2LjQxAAAAAAAAAAAAAAAAJAAAAAAAAAAAASDs90hvAAAAAAAAAAAAAAAAAAAA//MUZAAAAAGkAAAAAAAAA0gAAAAATEFN//MUZAMAAAGkAAAAAAAAA0gAAAAARTMu//MUZAYAAAGkAAAAAAAAA0gAAAAAOTku//MUZAkAAAGkAAAAAAAAA0gAAAAANVVV';
+  var cache = {}; try { cache = JSON.parse(localStorage.getItem('radios') || '{}'); } catch (e) {}
+
+  function estado(t) { $('restado').innerHTML = t; }
+  function pintar() {
+    var h = '';
+    for (var i = 0; i < RADIOS.length; i++) h += '<span class="rb' + (i === actual ? ' sel' : '') + '" data-i="' + i + '">' + RADIOS[i].n + '</span>';
+    $('rlista').innerHTML = h;
+    var b = $('rlista').children;
+    for (var j = 0; j < b.length; j++) b[j].onclick = function () { tocar(parseInt(this.getAttribute('data-i'), 10)); };
+    $('rchip').className = actual >= 0 ? 'on' : '';
+    $('rchip').innerHTML = actual >= 0 ? '&#128251; ' + RADIOS[actual].n : '&#128251; Radio';
+  }
+  function buscar(i, srv, ok, mal) {
+    if (srv >= SERVERS.length) { mal(); return; }
+    var x = new XMLHttpRequest();
+    x.open('GET', SERVERS[srv] + '/json/stations/search?countrycode=AR&hidebroken=true&order=clickcount&reverse=true&limit=8&name=' + encodeURIComponent(RADIOS[i].q), true);
+    x.timeout = 8000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if (x.status === 200) {
+        try {
+          var l = JSON.parse(x.responseText), urls = [];
+          l.sort(function (a, b) { return (b.url_resolved.indexOf('https') === 0) - (a.url_resolved.indexOf('https') === 0); });
+          for (var k = 0; k < l.length; k++) if (l[k].url_resolved && /mp3|aac/i.test(l[k].codec || 'mp3')) urls.push(l[k].url_resolved);
+          if (urls.length) { ok(urls); return; }
+        } catch (e) {}
+      }
+      buscar(i, srv + 1, ok, mal);
+    };
+    x.send();
+  }
+  function probar(i, urls, n) {
+    if (i !== actual) return;
+    if (n >= urls.length) { estado('No pude hacer sonar ' + RADIOS[i].n + '. Probá otra.'); actual = -1; pintar(); return; }
+    estado('Conectando ' + RADIOS[i].n + '...');
+    var listo = false;
+    function fallo() { if (listo || i !== actual) return; listo = true; probar(i, urls, n + 1); }
+    audio.onplaying = function () {
+      if (i !== actual) return; listo = true;
+      estado('&#9654; Sonando ' + RADIOS[i].n);
+      cache[RADIOS[i].q] = urls[n]; try { localStorage.setItem('radios', JSON.stringify(cache)); } catch (e) {}
+    };
+    audio.onerror = fallo;
+    setTimeout(function () { if (!listo && i === actual && audio.paused) fallo(); }, 12000);
+    audio.src = urls[n];
+    try { var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
+  }
+  function tocar(i) {
+    actual = i; pintar();
+    var guardada = cache[RADIOS[i].q];
+    // play() tiene que salir del toque: arrancar con la guardada si hay
+    if (guardada) { probar(i, [guardada], 0); audio.onerror = function () { buscarYProbar(i); }; }
+    else {
+      // desbloquear el audio en iOS con el mismo toque (sonido mudo), despues buscar el stream
+      try { audio.src = SILENCIO; var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
+      buscarYProbar(i);
+    }
+  }
+  function buscarYProbar(i) {
+    if (i !== actual) return;
+    estado('Buscando ' + RADIOS[i].n + '...');
+    buscar(i, 0, function (urls) { probar(i, urls, 0); }, function () { estado('No encontré ' + RADIOS[i].n + ' (sin internet?)'); actual = -1; pintar(); });
+  }
+  $('rstop').onclick = function () { actual = -1; try { audio.pause(); } catch (e) {} audio.removeAttribute('src'); try { audio.load(); } catch (e) {} estado('Radio apagada'); pintar(); };
+  $('rcerrar').onclick = function () { $('rpanel').style.display = 'none'; };
+  $('rchip').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('rpanel').style.display = 'block'; };
+  pintar();
 })();
 </script>
 </body>
