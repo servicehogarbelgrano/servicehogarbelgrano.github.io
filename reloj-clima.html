@@ -185,21 +185,28 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   }
 
   var fails = 0, lastOk = 0;
+  function saveCache() { try { localStorage.setItem('clima_cache', JSON.stringify({ t: lastOk, d: data })); } catch (e) {} }
+  function loadCache() {
+    try {
+      var c = JSON.parse(localStorage.getItem('clima_cache') || 'null');
+      if (c && c.d && c.d.current && (new Date().getTime() - c.t) < 6 * 3600 * 1000) { data = c.d; lastOk = c.t; render(); }
+    } catch (e) {}
+  }
   function load() {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
       '&current=temperature_2m,apparent_temperature,weather_code' +
-      '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m' +
+      '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&forecast_hours=26' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset' +
       '&forecast_days=7&timezone=America%2FArgentina%2FBuenos_Aires';
     var xhr = new XMLHttpRequest();
     xhr.open('GET', url, true);
-    xhr.timeout = 15000;
+    xhr.timeout = 10000;
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
       if (xhr.status === 200) {
         try {
           data = JSON.parse(xhr.responseText);
-          fails = 0; lastOk = new Date().getTime();
+          fails = 0; lastOk = new Date().getTime(); saveCache();
           $('err').innerHTML = '';
           render();
         } catch (e) { $('err').innerHTML = 'No pude leer el clima'; }
@@ -297,6 +304,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 
   tick();
   setInterval(tick, 1000);
+  loadCache();
   load();
   setInterval(load, 15 * 60 * 1000);
 })();
