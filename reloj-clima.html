@@ -561,9 +561,10 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
   function oficial(i) { return STW + RADIOS[i].s; }
   // El iPad (Safari) reproduce mejor el formato HLS de Apple que el MP3 continuo
   var hls = false; try { hls = !!audio.canPlayType && audio.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) {}
+  // En el iPad la que conectó fue la AAC directa (.aac): va primera, después HLS y MP3
   function opciones(i) {
-    var l = [oficial(i), oficial(i).replace('https:', 'http:')];
-    if (hls) l.unshift(STW + RADIOS[i].h);
+    var l = [STW + RADIOS[i].h.replace('.m3u8', '.aac'), oficial(i), oficial(i).replace('https:', 'http:')];
+    if (hls) l.splice(1, 0, STW + RADIOS[i].h);
     return l;
   }
   var buscado = false;
@@ -621,7 +622,7 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
     };
     audio.onerror = fallo;
     // si en 15 segundos no empezó a sonar, probar la siguiente (antes se quedaba en "Conectando")
-    setTimeout(function () { if (!listo && i === actual) fallo(); }, 10000);
+    setTimeout(function () { if (!listo && i === actual) fallo(); }, 12000);
     audio.src = urls[n];
     try { var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
   }
