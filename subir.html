@@ -58,6 +58,22 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
   <button class="btn" id="recMandar">Mandar al iPad</button>
   <div id="recEstado"></div>
   <div id="recLista"></div>
+  <hr>
+  <h1>🎂 Cumpleaños</h1>
+  <p>Aparecen en el calendario del iPad en violeta. Se repiten todos los años.</p>
+  <input type="text" id="cumNombre" maxlength="40" placeholder="Nombre (ej: Abuela Marta)">
+  <div style="display:flex;gap:8px">
+    <select id="cumDia"></select>
+    <select id="cumMes">
+      <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+      <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+      <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+      <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+    </select>
+  </div>
+  <button class="btn" id="cumGuardar" style="background:#7a3db8">Guardar cumpleaños</button>
+  <div id="cumEstado"></div>
+  <div id="cumLista"></div>
   <button class="btn sec" id="salir" style="margin-top:28px">Cambiar clave</button>
 </div>
 
@@ -105,7 +121,7 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
     var c = $('clave').value.trim().toLowerCase();
     if (!c) return;
     clave = c; localStorage.setItem('clave-fotos', c);
-    mostrar('subir'); refrescar(); cargarRec();
+    mostrar('subir'); refrescar(); cargarRec(); cargarCum();
   };
   $('salir').onclick = function () { localStorage.removeItem('clave-fotos'); clave = ''; $('clave').value = ''; mostrar('clave'); };
 
@@ -208,7 +224,37 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
       });
   };
 
-  if (clave) { mostrar('subir'); refrescar(); cargarRec(); } else mostrar('clave');
+  // ---------- Cumpleaños ----------
+  var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  (function () { var d = $('cumDia'), h = ''; for (var i = 1; i <= 31; i++) h += '<option value="' + i + '">' + i + '</option>'; d.innerHTML = h; })();
+  function cargarCum() {
+    rpc('listar_cumples', { p_clave: clave }).then(function (lista) {
+      var c = $('cumLista'); c.innerHTML = '';
+      (lista || []).forEach(function (r) {
+        var d = document.createElement('div'); d.className = 'rec';
+        var sp = document.createElement('span'); sp.textContent = '🎂 ' + r.nombre;
+        var sm = document.createElement('small'); sm.textContent = r.dia + ' de ' + MES[r.mes - 1];
+        sp.appendChild(sm);
+        var b = document.createElement('b'); b.textContent = 'Borrar';
+        b.onclick = function () { if (confirm('¿Borrar el cumple de ' + r.nombre + '?')) rpc('borrar_cumple', { p_clave: clave, p_id: r.id }).then(cargarCum); };
+        d.appendChild(sp); d.appendChild(b); c.appendChild(d);
+      });
+    }).catch(function (e) {
+      if (e.message === 'falta') { $('cumEstado').className = 'mal'; $('cumEstado').textContent = 'Falta activar los cumpleaños en Supabase (pegar el SQL).'; }
+    });
+  }
+  $('cumGuardar').onclick = function () {
+    var n = $('cumNombre').value.trim(); if (!n) return;
+    var est = $('cumEstado'); est.className = ''; est.textContent = 'Guardando...';
+    rpc('agregar_cumple', { p_clave: clave, p_nombre: n, p_dia: parseInt($('cumDia').value, 10), p_mes: parseInt($('cumMes').value, 10) })
+      .then(function () { $('cumNombre').value = ''; est.className = 'ok'; est.textContent = 'Guardado.'; cargarCum(); })
+      .catch(function (e) {
+        est.className = 'mal';
+        est.textContent = e.message === 'clave' ? 'La clave no es correcta.' : e.message === 'falta' ? 'Falta activar los cumpleaños en Supabase (pegar el SQL).' : 'No se pudo guardar (' + e.message + ').';
+      });
+  };
+
+  if (clave) { mostrar('subir'); refrescar(); cargarRec(); cargarCum(); } else mostrar('clave');
 })();
 </script>
 </body>

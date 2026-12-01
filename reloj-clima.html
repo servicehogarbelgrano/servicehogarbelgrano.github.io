@@ -73,6 +73,12 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 #semana .sd.fer{background:#5a1a1a;color:#ffb3b3}
 #semana .sd.fer .dn{color:#ff8a8a}
 #semana .sd.hoy.fer{background:#b02a2a;color:#fff}
+#semana .sd.cum{background:#4a2a6e;color:#e6ccff}
+#semana .sd.cum .dn{color:#d1a8ff}
+#semana .sd.hoy.cum{background:#7a3db8;color:#fff}
+#semana .sd .cx{font-size:1.9vw;color:#e0bfff;margin-top:.3vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+#semana .sd.hoy .cx{color:#fff}
+@media (orientation:landscape){#semana .sd .cx{font-size:1.9vh}}
 #semana .sd .fx{font-size:1.9vw;color:#ff9a9a;margin-top:.3vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
 #semana .sd.hoy .fx{color:#fff}
 @media (orientation:landscape){#semana .sd .dn{font-size:2.6vh}#semana .sd .dd{font-size:4.4vh}#semana .sd.hoy .dn{font-size:3.2vh}#semana .sd.hoy .dd{font-size:6.5vh}#semana .sd .fx{font-size:1.9vh}}
@@ -409,19 +415,42 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     '2027-01-01':'Año nuevo'
   };
   try { var cn = JSON.parse(localStorage.getItem('feriadosN') || '{}'); for (var kn in cn) FER[kn] = cn[kn]; } catch (e) {}
+  var CUM = {};
+  try { CUM = JSON.parse(localStorage.getItem('cumples') || '{}'); } catch (e) {}
+  function bajarCum() {
+    var clave = ''; try { clave = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
+    if (!clave) return;
+    var x = new XMLHttpRequest();
+    var A = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pemZpb3Bqb3p2bmNmc21ham5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwODIzMjcsImV4cCI6MjExMTY1ODMyN30.7sF3ep9WoZzTHL5ZRihdZYSaBeXe_t8mmmhK8xvm0ac';
+    x.open('POST', 'https://nizfiopjozvncfsmajnf.supabase.co/rest/v1/rpc/listar_cumples', true);
+    x.setRequestHeader('apikey', A); x.setRequestHeader('Authorization', 'Bearer ' + A);
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 10000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || x.status !== 200) return;
+      try {
+        var l = JSON.parse(x.responseText), m = {};
+        for (var i = 0; i < l.length; i++) { var k = l[i].mes + '-' + l[i].dia; (m[k] = m[k] || []).push(l[i].nombre); }
+        CUM = m; try { localStorage.setItem('cumples', JSON.stringify(m)); } catch (e) {}
+        ultimo = ''; pintar();
+      } catch (e) {}
+    };
+    x.send(JSON.stringify({ p_clave: clave }));
+  }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   var ultimo = '';
   function pintar() {
     var hoy = new Date(); hoy.setHours(12, 0, 0, 0);
-    var k0 = key(hoy) + '|' + Object.keys(FER).length;
+    var k0 = key(hoy) + '|' + Object.keys(FER).length + '|' + JSON.stringify(CUM);
     if (k0 === ultimo) return; ultimo = k0;
     var h = '';
     for (var i = 0; i < 8; i++) {
-      var d = new Date(hoy.getTime() + i * 86400000), k = key(d), f = FER[k];
-      h += '<div class="sd' + (i === 0 ? ' hoy' : '') + (f ? ' fer' : '') + '">' +
+      var d = new Date(hoy.getTime() + i * 86400000), k = key(d), f = FER[k], cu = CUM[(d.getMonth() + 1) + '-' + d.getDate()];
+      h += '<div class="sd' + (i === 0 ? ' hoy' : '') + (cu ? ' cum' : (f ? ' fer' : '')) + '">' +
         '<div class="dn">' + (i === 0 ? 'Hoy ' : '') + D[d.getDay()] + '</div>' +
         '<div class="dd">' + d.getDate() + '</div>' +
+        (cu ? '<div class="cx">&#127874; ' + cu.join(', ') + '</div>' : '') +
         (f ? '<div class="fx">' + corto(f) + '</div>' : '') + '</div>';
     }
     var av = document.getElementById('ferAviso');
@@ -431,14 +460,16 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     var cajas = sem.children;
     for (var j = 0; j < cajas.length; j++) {
       (function (d) {
-        var f = FER[key(d)];
-        if (!f) return;
+        var f = FER[key(d)], cu = CUM[(d.getMonth() + 1) + '-' + d.getDate()];
+        if (!f && !cu) return;
+        var txt = (cu ? '&#127874; Cumple de ' + cu.join(' y ') : '') + (cu && f ? '<br>' : '') + (f ? '&#127881; ' + f : '');
         cajas[j].onclick = function (e) {
           if (e && e.stopPropagation) e.stopPropagation();
           var a = document.getElementById('ferAviso');
           if (a.style.display === 'block' && a.getAttribute('data-k') === key(d)) { a.style.display = 'none'; return; }
           a.setAttribute('data-k', key(d));
-          a.innerHTML = '&#127881; ' + D[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ': ' + f;
+          a.innerHTML = D[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ':<br>' + txt;
+          a.style.background = cu ? '#7a3db8' : '#b02a2a';
           a.style.display = 'block';
           clearTimeout(window._ferT);
           window._ferT = setTimeout(function () { a.style.display = 'none'; }, 5000);
@@ -471,6 +502,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   }
   pintar();
   var y = new Date().getFullYear(); bajar(y); bajar(y + 1);
+  bajarCum(); setInterval(bajarCum, 30 * 60000);
   setInterval(pintar, 60000);
 })();
 </script>

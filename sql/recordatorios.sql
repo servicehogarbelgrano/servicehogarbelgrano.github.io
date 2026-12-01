@@ -43,3 +43,36 @@ revoke all on function public.clave_valida(text) from public, anon;
 grant execute on function public.agregar_recordatorio(text, text, date) to anon;
 grant execute on function public.listar_recordatorios(text) to anon;
 grant execute on function public.borrar_recordatorio(text, bigint) to anon;
+
+-- ===== Cumpleaños (para el calendario del iPad) =====
+create table if not exists public.cumpleanos (
+  id bigserial primary key,
+  clave text not null,
+  nombre text not null check (char_length(nombre) between 1 and 40),
+  dia int not null check (dia between 1 and 31),
+  mes int not null check (mes between 1 and 12)
+);
+alter table public.cumpleanos enable row level security;
+
+create or replace function public.agregar_cumple(p_clave text, p_nombre text, p_dia int, p_mes int)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.clave_valida(p_clave) then raise exception 'clave'; end if;
+  insert into public.cumpleanos (clave, nombre, dia, mes) values (p_clave, left(trim(p_nombre), 40), p_dia, p_mes);
+end; $$;
+
+create or replace function public.listar_cumples(p_clave text)
+returns table (id bigint, nombre text, dia int, mes int)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.nombre, c.dia, c.mes from public.cumpleanos c
+  where c.clave = p_clave order by c.mes, c.dia;
+$$;
+
+create or replace function public.borrar_cumple(p_clave text, p_id bigint)
+returns void language sql security definer set search_path = public as $$
+  delete from public.cumpleanos where id = p_id and clave = p_clave;
+$$;
+
+grant execute on function public.agregar_cumple(text, text, int, int) to anon;
+grant execute on function public.listar_cumples(text) to anon;
+grant execute on function public.borrar_cumple(text, bigint) to anon;
