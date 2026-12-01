@@ -13,6 +13,10 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#clock{font-size:22vh}}
 #date{text-align:center;font-size:4vw;color:#aaa;margin-top:1vh}
 @media (orientation:landscape){#date{font-size:4.5vh}}
+#eventos{text-align:center;margin-top:.8vh}
+#eventos div{font-size:3.4vw;margin:.3vh 0}
+#eventos .ef{color:#ff9a9a}#eventos .ec{color:#d9b3ff}
+@media (orientation:landscape){#eventos div{font-size:3.2vh}}
 #recs{text-align:center;margin-top:1.2vh}
 #recs div{display:inline-block;background:#3a2f00;color:#ffd54a;border-radius:12px;padding:.8vh 2.5vw;margin:.5vh 1vw;font-size:3.6vw}
 @media (orientation:landscape){#recs div{font-size:3.6vh}}
@@ -92,6 +96,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 <div id="wrap">
   <div id="clock">--:--</div>
   <div id="date">&nbsp;</div>
+  <div id="eventos"></div>
   <div id="recs"></div>
   <div id="card">
     <div id="vnow">
@@ -457,6 +462,15 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     av.onclick = function () { av.style.display = 'none'; };
     var sem = document.getElementById('semana');
     sem.innerHTML = h;
+    // Proximos feriados y cumples, debajo de la fecha
+    var ev = '';
+    for (var e2 = 0; e2 < 8; e2++) {
+      var de = new Date(hoy.getTime() + e2 * 86400000), fe = FER[key(de)], ce = CUM[(de.getMonth() + 1) + '-' + de.getDate()];
+      var cuando = e2 === 0 ? 'Hoy' : e2 === 1 ? 'Mañana' : D[de.getDay()] + ' ' + de.getDate() + '/' + (de.getMonth() + 1);
+      if (ce) ev += '<div class="ec">&#127874; ' + cuando + ': cumple de ' + ce.join(' y ') + '</div>';
+      if (fe) ev += '<div class="ef">&#127881; ' + cuando + ': feriado (' + corto(fe) + ')</div>';
+    }
+    document.getElementById('eventos').innerHTML = ev;
     var cajas = sem.children;
     for (var j = 0; j < cajas.length; j++) {
       (function (d) {
