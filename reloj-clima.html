@@ -356,6 +356,8 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
       // no tapar el temporizador abierto o sonando
       var panel = document.getElementById('tpanel'), chip = document.getElementById('tchip');
       if ((panel && panel.style.display === 'block') || (chip && chip.className === 'ring')) { reiniciar(); return; }
+      var ck = ''; try { ck = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
+      if (!ck) return;   // sin clave no tapa el reloj (se carga tocando Fotos)
       abrir();
     }, ESPERA);
   }
@@ -422,6 +424,8 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
         '<div class="dd">' + d.getDate() + '</div>' +
         (f ? '<div class="fx">' + corto(f) + '</div>' : '') + '</div>';
     }
+    var av = document.getElementById('ferAviso');
+    av.onclick = function () { av.style.display = 'none'; };
     var sem = document.getElementById('semana');
     sem.innerHTML = h;
     var cajas = sem.children;
@@ -432,6 +436,8 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
         cajas[j].onclick = function (e) {
           if (e && e.stopPropagation) e.stopPropagation();
           var a = document.getElementById('ferAviso');
+          if (a.style.display === 'block' && a.getAttribute('data-k') === key(d)) { a.style.display = 'none'; return; }
+          a.setAttribute('data-k', key(d));
           a.innerHTML = '&#127881; ' + D[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ': ' + f;
           a.style.display = 'block';
           clearTimeout(window._ferT);

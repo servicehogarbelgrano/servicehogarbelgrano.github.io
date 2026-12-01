@@ -36,7 +36,8 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
 <div id="claveBox">
   <div style="font-size:4vh;margin-bottom:3vh">Clave de familia</div>
   <input type="text" id="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><br>
-  <span class="b" id="bClave" style="margin-top:3vh">Entrar</span>
+  <span class="b" id="bClave" style="margin-top:3vh">Entrar</span><br>
+  <span class="b" id="bVolver" style="margin-top:3vh;background:#333">&#9664; Volver al reloj</span>
 </div>
 
 <script>
@@ -182,6 +183,12 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
     location.href = location.pathname;
   };
 
+  function volver() {
+    if (window.parent !== window && window.parent.cerrarFotos) window.parent.cerrarFotos();
+    else location.href = 'reloj-clima.html';
+  }
+  $('bVolver').onclick = volver;
+  $('bVolver').addEventListener('touchend', function (e) { if (e.preventDefault) e.preventDefault(); volver(); }, false);
   function arrancar() {
     if (!clave) {
       $('msg').style.display = 'none';
