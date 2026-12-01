@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Subir fotos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<style>
+body{margin:0;background:#111;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;padding:20px;max-width:560px;margin:0 auto}
+h1{font-size:24px;font-weight:600;margin:6px 0 4px}
+p{color:#aaa;font-size:15px;line-height:1.4;margin:6px 0 16px}
+.btn{display:block;width:100%;box-sizing:border-box;text-align:center;padding:18px;border-radius:14px;border:0;font-size:19px;font-weight:600;background:#0a7;color:#fff;margin:10px 0;cursor:pointer}
+.btn.sec{background:#2a2a2a;font-weight:400;font-size:16px;padding:14px}
+input[type=text]{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #444;background:#1c1c1c;color:#fff;font-size:18px}
+#estado{font-size:16px;margin:14px 0;min-height:1.3em}
+#barra{height:10px;background:#2a2a2a;border-radius:6px;overflow:hidden;display:none}
+#barra div{height:100%;width:0;background:#0a7;transition:width .2s}
+#grilla{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px}
+#grilla img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#222}
+.ok{color:#5d5}.mal{color:#f77}
+#vClave,#vSubir{display:none}
+</style>
+</head>
+<body>
+
+<div id="vClave">
+  <h1>Fotos de la casa</h1>
+  <p>Escribí la clave de familia. Se guarda en este celular y no te la vuelve a pedir.</p>
+  <input type="text" id="clave" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clave de familia">
+  <button class="btn" id="guardar">Entrar</button>
+  <div id="estadoClave"></div>
+</div>
+
+<div id="vSubir">
+  <h1>Subir fotos al portaretrato</h1>
+  <p>Elegí una o varias fotos. Se achican solas antes de subir, así el iPad no se traba.</p>
+  <label class="btn" for="archivos">📷 Elegir fotos</label>
+  <input type="file" id="archivos" accept="image/*" multiple style="display:none">
+  <div id="barra"><div></div></div>
+  <div id="estado"></div>
+  <p id="total"></p>
+  <div id="grilla"></div>
+  <button class="btn sec" id="salir" style="margin-top:28px">Cambiar clave</button>
+</div>
+
+<script>
+(function () {
+  var URL_SB = 'https://nizfiopjozvncfsmajnf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pemZpb3Bqb3p2bmNmc21ham5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwODIzMjcsImV4cCI6MjExMTY1ODMyN30.7sF3ep9WoZzTHL5ZRihdZYSaBeXe_t8mmmhK8xvm0ac';
+  var LADO = 1920, CALIDAD = 0.82;
+  var $ = function (id) { return document.getElementById(id); };
+  var clave = localStorage.getItem('clave-fotos') || '';
+
+  function cab(extra) {
+    var h = { apikey: ANON, Authorization: 'Bearer ' + ANON };
+    for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+
+  function listar(c) {
+    return fetch(URL_SB + '/rest/v1/rpc/listar_fotos', {
+      method: 'POST', headers: cab({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ clave: c })
+    }).then(function (r) { if (!r.ok) throw new Error('Error ' + r.status); return r.json(); });
+  }
+
+  function publica(nombre) { return URL_SB + '/storage/v1/object/public/fotos/' + nombre; }
+
+  function mostrar(vista) {
+    $('vClave').style.display = vista === 'clave' ? 'block' : 'none';
+    $('vSubir').style.display = vista === 'subir' ? 'block' : 'none';
+  }
+
+  function refrescar() {
+    listar(clave).then(function (lista) {
+      lista = lista.filter(function (f) { return /\.jpe?g$/i.test(f.nombre); });
+      $('total').textContent = lista.length === 1 ? 'Hay 1 foto en el portaretrato.' : 'Hay ' + lista.length + ' fotos en el portaretrato.';
+      var g = $('grilla'); g.innerHTML = '';
+      lista.slice(0, 30).forEach(function (f) {
+        var im = document.createElement('img'); im.loading = 'lazy'; im.src = publica(f.nombre); g.appendChild(im);
+      });
+    }).catch(function () { $('total').textContent = ''; });
+  }
+
+  // Una clave equivocada devuelve la lista vacía; el error se ve al intentar subir.
+  $('guardar').onclick = function () {
+    var c = $('clave').value.trim().toLowerCase();
+    if (!c) return;
+    clave = c; localStorage.setItem('clave-fotos', c);
+    mostrar('subir'); refrescar();
+  };
+  $('salir').onclick = function () { localStorage.removeItem('clave-fotos'); clave = ''; $('clave').value = ''; mostrar('clave'); };
+
+  function achicar(archivo) {
+    return new Promise(function (ok, mal) {
+      var url = URL.createObjectURL(archivo);
+      var im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight, f = Math.min(1, LADO / Math.max(w, h));
+        var c = document.createElement('canvas');
+        c.width = Math.round(w * f); c.height = Math.round(h * f);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? ok(b) : mal(new Error('No se pudo achicar')); }, 'image/jpeg', CALIDAD);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); mal(new Error('Formato no soportado')); };
+      im.src = url;
+    });
+  }
+
+  function subir(blob) {
+    var nombre = clave + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+    return fetch(URL_SB + '/storage/v1/object/fotos/' + nombre, {
+      method: 'POST', headers: cab({ 'Content-Type': 'image/jpeg' }), body: blob
+    }).then(function (r) {
+      if (r.status === 403 || r.status === 400) throw new Error('clave');
+      if (!r.ok) throw new Error('Error ' + r.status);
+    });
+  }
+
+  $('archivos').onchange = function () {
+    var archivos = Array.prototype.slice.call(this.files); this.value = '';
+    if (!archivos.length) return;
+    var hechas = 0, fallas = 0, total = archivos.length;
+    var barra = $('barra'), est = $('estado');
+    barra.style.display = 'block'; est.className = '';
+    function paso(i) {
+      barra.firstChild.style.width = Math.round(i / total * 100) + '%';
+      if (i >= total) {
+        barra.style.display = 'none';
+        est.className = fallas ? 'mal' : 'ok';
+        est.textContent = fallas ? ('Subidas ' + hechas + ' de ' + total + '. Fallaron ' + fallas + '.') : ('Listo, ' + (total === 1 ? 'se subió 1 foto.' : 'se subieron ' + total + ' fotos.'));
+        refrescar(); return;
+      }
+      est.textContent = 'Subiendo ' + (i + 1) + ' de ' + total + '...';
+      achicar(archivos[i]).then(subir).then(function () { hechas++; paso(i + 1); })
+        .catch(function (e) {
+          if (e.message === 'clave') {
+            barra.style.display = 'none'; est.className = 'mal';
+            est.textContent = 'La clave de familia no es correcta. Tocá "Cambiar clave".';
+            return;
+          }
+          fallas++; paso(i + 1);
+        });
+    }
+    paso(0);
+  };
+
+  if (clave) { mostrar('subir'); refrescar(); } else mostrar('clave');
+})();
+</script>
+</body>
+</html>

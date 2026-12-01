@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Fotos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.capa{position:absolute;left:0;top:0;right:0;bottom:0;opacity:0;overflow:hidden;-webkit-transition:opacity 2s ease-in-out;transition:opacity 2s ease-in-out}
+.capa.ver{opacity:1}
+.foto{position:absolute;left:0;top:0;width:100%;height:100%;background-size:contain;background-position:center;background-repeat:no-repeat;-webkit-transform-origin:center;transform-origin:center}
+#msg{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:4vh;color:#aaa;z-index:6;padding:0 8vw}
+#menu{display:none;position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.55);z-index:10;text-align:center;padding-top:30vh}
+.b{display:inline-block;margin:1.5vh 1.5vw;padding:2.5vh 4vw;border-radius:18px;background:rgba(40,40,40,.9);color:#fff;font-size:4vh;text-decoration:none;min-width:14vw}
+#claveBox{display:none;position:absolute;left:0;right:0;top:25vh;text-align:center;z-index:12}
+#claveBox input{font-size:4vh;padding:2vh;border-radius:14px;border:1px solid #555;background:#1a1a1a;color:#fff;width:60vw;text-align:center}
+</style>
+</head>
+<body>
+<div class="capa" id="c0"><div class="foto"></div></div>
+<div class="capa" id="c1"><div class="foto"></div></div>
+<div id="msg"></div>
+
+<div id="menu">
+  <span class="b" id="bAnt">&#9664; Anterior</span>
+  <span class="b" id="bPausa">&#10074;&#10074; Pausar</span>
+  <span class="b" id="bSig">Siguiente &#9654;</span><br>
+  <a class="b" href="reloj-clima.html">&#128336; Reloj y clima</a>
+  <span class="b" id="bOtra">Cambiar clave</span>
+  <span class="b" id="bCerrar">Cerrar</span>
+</div>
+
+<div id="claveBox">
+  <div style="font-size:4vh;margin-bottom:3vh">Clave de familia</div>
+  <input type="text" id="clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><br>
+  <span class="b" id="bClave" style="margin-top:3vh">Entrar</span>
+</div>
+
+<script>
+(function () {
+  var URL_SB = 'https://nizfiopjozvncfsmajnf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pemZpb3Bqb3p2bmNmc21ham5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwODIzMjcsImV4cCI6MjExMTY1ODMyN30.7sF3ep9WoZzTHL5ZRihdZYSaBeXe_t8mmmhK8xvm0ac';
+  var SEGUNDOS = 12;            // tiempo de cada foto
+  var REFRESCO = 3 * 60000;     // cada cuánto busca fotos nuevas
+
+  var $ = function (id) { return document.getElementById(id); };
+  var capas = [$('c0'), $('c1')];
+  var activa = 0, lista = [], orden = [], pos = -1, timer = null, pausado = false;
+
+  // Clave: ?k=clave en el link, o la guardada en el iPad
+  var m = /[?&#]k=([^&]+)/.exec(location.href);
+  var clave = m ? decodeURIComponent(m[1]) : '';
+  try { if (clave) localStorage.setItem('clave-fotos', clave); else clave = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
+
+  function pedirLista(cb) {
+    var x = new XMLHttpRequest();
+    x.open('POST', URL_SB + '/rest/v1/rpc/listar_fotos', true);
+    x.setRequestHeader('apikey', ANON);
+    x.setRequestHeader('Authorization', 'Bearer ' + ANON);
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 20000;
+    x.onload = function () {
+      if (x.status === 200) { try { cb(null, JSON.parse(x.responseText)); } catch (e) { cb(e); } }
+      else cb(new Error('Error ' + x.status));
+    };
+    x.onerror = x.ontimeout = function () { cb(new Error('Sin conexión')); };
+    x.send(JSON.stringify({ clave: clave }));
+  }
+
+  function mezclar(n) {
+    var a = [], i, j, t;
+    for (i = 0; i < n; i++) a.push(i);
+    for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  function urlFoto(i) { return URL_SB + '/storage/v1/object/public/fotos/' + lista[i].nombre; }
+
+  // Efectos: cada foto entra con fundido y un movimiento lento distinto
+  var EFECTOS = [
+    ['scale(1)', 'scale(1.12)'],
+    ['scale(1.12)', 'scale(1)'],
+    ['scale(1.1) translate(-3%,0)', 'scale(1.1) translate(3%,0)'],
+    ['scale(1.1) translate(3%,0)', 'scale(1.1) translate(-3%,0)'],
+    ['scale(1.1) translate(0,3%)', 'scale(1.1) translate(0,-3%)'],
+    ['scale(1.05) rotate(-1deg)', 'scale(1.12) rotate(1deg)']
+  ];
+
+  function poner(el, t) { el.style.webkitTransform = t; el.style.transform = t; }
+
+  function mostrar(idx) {
+    var url = urlFoto(idx);
+    var img = new Image();
+    img.onload = function () {
+      var sig = capas[1 - activa];
+      var foto = sig.children[0];
+      var ef = EFECTOS[Math.floor(Math.random() * EFECTOS.length)];
+      foto.style.webkitTransition = foto.style.transition = 'none';
+      poner(foto, ef[0]);
+      foto.style.backgroundImage = 'url("' + url + '")';
+      sig.offsetWidth; // fuerza el reinicio de la animación
+      var dur = (SEGUNDOS + 3) + 's linear';
+      foto.style.webkitTransition = '-webkit-transform ' + dur;
+      foto.style.transition = 'transform ' + dur;
+      poner(foto, ef[1]);
+      sig.className = 'capa ver';
+      capas[activa].className = 'capa';
+      activa = 1 - activa;
+      $('msg').style.display = 'none';
+      // precarga la siguiente
+      if (orden.length > 1) { var p = new Image(); p.src = urlFoto(orden[(pos + 1) % orden.length]); }
+    };
+    img.onerror = function () { programar(2); };
+    img.src = url;
+  }
+
+  function avanzar(paso) {
+    if (!lista.length) return;
+    pos += paso;
+    if (pos >= orden.length) { orden = mezclar(lista.length); pos = 0; }
+    if (pos < 0) pos = orden.length - 1;
+    mostrar(orden[pos]);
+    programar(SEGUNDOS);
+  }
+
+  function programar(s) {
+    clearTimeout(timer);
+    if (!pausado) timer = setTimeout(function () { avanzar(1); }, s * 1000);
+  }
+
+  function cargar() {
+    pedirLista(function (err, datos) {
+      if (err) {
+        if (!lista.length) { $('msg').style.display = 'block'; $('msg').innerHTML = 'No pude cargar las fotos (' + err.message + '). Reintento en un minuto.'; }
+        setTimeout(cargar, 60000); return;
+      }
+      datos = datos.filter(function (f) { return /\.jpe?g$/i.test(f.nombre); });
+      var habia = lista.length;
+      if (datos.length !== habia || (datos[0] && lista[0] && datos[0].nombre !== lista[0].nombre)) {
+        lista = datos; orden = mezclar(lista.length); pos = -1;
+      }
+      if (!lista.length) {
+        $('msg').style.display = 'block';
+        $('msg').innerHTML = 'Todavía no hay fotos.<br>Subilas desde el celular y aparecen solas.';
+      } else if (!habia) avanzar(1);
+      setTimeout(cargar, REFRESCO);
+    });
+  }
+
+  // Menú al tocar
+  document.body.addEventListener('click', function (e) {
+    if ($('claveBox').style.display === 'block') return;
+    if (e.target.id === 'menu' || e.target.id === 'bCerrar') { $('menu').style.display = 'none'; return; }
+    if ($('menu').style.display !== 'block') $('menu').style.display = 'block';
+  });
+  $('bSig').onclick = function () { avanzar(1); };
+  $('bAnt').onclick = function () { avanzar(-1); };
+  $('bPausa').onclick = function () {
+    pausado = !pausado;
+    this.innerHTML = pausado ? '&#9654; Seguir' : '&#10074;&#10074; Pausar';
+    if (pausado) clearTimeout(timer); else programar(SEGUNDOS);
+  };
+
+  $('bOtra').onclick = function () {
+    try { localStorage.removeItem('clave-fotos'); } catch (e) {}
+    location.href = location.pathname;
+  };
+
+  function arrancar() {
+    if (!clave) {
+      $('msg').style.display = 'none';
+      $('claveBox').style.display = 'block';
+      $('bClave').onclick = function () {
+        clave = $('clave').value.replace(/\s/g, '').toLowerCase();
+        if (!clave) return;
+        try { localStorage.setItem('clave-fotos', clave); } catch (e) {}
+        $('claveBox').style.display = 'none';
+        $('msg').style.display = 'block';
+        cargar();
+      };
+      return;
+    }
+    cargar();
+  }
+  arrancar();
+})();
+</script>
+</body>
+</html>
