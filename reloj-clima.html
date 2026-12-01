@@ -63,6 +63,19 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 .tb{display:inline-block;margin:1vh 1.2vw;padding:2.2vh 5vw;border-radius:16px;background:#2a2a2a;color:#fff;font-size:5vw;min-width:18vw}
 @media (orientation:landscape){.tb{font-size:5vh;padding:2vh 3vw;min-width:12vw}}
 .tb.g{background:#0a6}.tb.r{background:#c33}.tb.b{background:#357}
+#semana{display:-webkit-flex;display:flex;margin-top:2vh;gap:0}
+#semana .sd{-webkit-flex:1;flex:1;text-align:center;background:#161616;border-radius:12px;margin:0 .5vw;padding:1vh 0;color:#ccc}
+#semana .sd .dn{font-size:2.6vw;color:#888}
+#semana .sd .dd{font-size:4.4vw;font-weight:300}
+#semana .sd.hoy{background:#0a6;color:#fff;-webkit-flex:1.5;flex:1.5}
+#semana .sd.hoy .dn{color:#dfd;font-size:3.2vw}
+#semana .sd.hoy .dd{font-size:6.5vw;font-weight:500}
+#semana .sd.fer{background:#5a1a1a;color:#ffb3b3}
+#semana .sd.fer .dn{color:#ff8a8a}
+#semana .sd.hoy.fer{background:#b02a2a;color:#fff}
+#semana .sd .fx{font-size:1.9vw;color:#ff9a9a;margin-top:.3vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+#semana .sd.hoy .fx{color:#fff}
+@media (orientation:landscape){#semana .sd .dn{font-size:2.6vh}#semana .sd .dd{font-size:4.4vh}#semana .sd.hoy .dn{font-size:3.2vh}#semana .sd.hoy .dd{font-size:6.5vh}#semana .sd .fx{font-size:1.9vh}}
 #err{color:#f88;text-align:center;font-size:3vw;margin-top:1vh;min-height:1em}
 @media (orientation:landscape){#err{font-size:3vh}}
 </style>
@@ -87,6 +100,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
     </div>
     <div id="vdays" style="display:none"></div>
   </div>
+  <div id="semana"></div>
   <div id="err"></div>
 </div>
 
@@ -379,6 +393,59 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   }
   cargar();
   setInterval(cargar, 60000);
+})();
+</script>
+<script>
+// Calendario de 8 dias: hoy primero (mas grande) hasta el mismo dia de la semana que viene; feriados en rojo
+(function () {
+  var D = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  var FER = {
+    '2026-12-07':'Puente','2026-12-08':'Inmaculada C.','2026-12-25':'Navidad',
+    '2027-01-01':'Año nuevo'
+  };
+  try { var c = JSON.parse(localStorage.getItem('feriados') || '{}'); for (var k in c) FER[k] = c[k]; } catch (e) {}
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  var ultimo = '';
+  function pintar() {
+    var hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+    var k0 = key(hoy) + '|' + Object.keys(FER).length;
+    if (k0 === ultimo) return; ultimo = k0;
+    var h = '';
+    for (var i = 0; i < 8; i++) {
+      var d = new Date(hoy.getTime() + i * 86400000), k = key(d), f = FER[k];
+      h += '<div class="sd' + (i === 0 ? ' hoy' : '') + (f ? ' fer' : '') + '">' +
+        '<div class="dn">' + (i === 0 ? 'Hoy ' : '') + D[d.getDay()] + '</div>' +
+        '<div class="dd">' + d.getDate() + '</div>' +
+        (f ? '<div class="fx">' + f + '</div>' : '') + '</div>';
+    }
+    document.getElementById('semana').innerHTML = h;
+  }
+  function corto(n) {
+    var m = { 'Año nuevo':'Año nuevo','Carnaval':'Carnaval','Navidad':'Navidad','Viernes Santo':'Vie. Santo' };
+    if (m[n]) return m[n];
+    if (/Puente/.test(n)) return 'Puente';
+    return n.split(' ').slice(0, 2).join(' ');
+  }
+  function bajar(anio) {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'https://api.argentinadatos.com/v1/feriados/' + anio, true);
+    x.timeout = 10000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || x.status !== 200) return;
+      try {
+        var l = JSON.parse(x.responseText), c = {};
+        try { c = JSON.parse(localStorage.getItem('feriados') || '{}'); } catch (e) {}
+        for (var i = 0; i < l.length; i++) { FER[l[i].fecha] = corto(l[i].nombre); c[l[i].fecha] = FER[l[i].fecha]; }
+        try { localStorage.setItem('feriados', JSON.stringify(c)); } catch (e) {}
+        ultimo = ''; pintar();
+      } catch (e) {}
+    };
+    x.send();
+  }
+  pintar();
+  var y = new Date().getFullYear(); bajar(y); bajar(y + 1);
+  setInterval(pintar, 60000);
 })();
 </script>
 </body>
