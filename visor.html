@@ -17,6 +17,7 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
 .capa.e-zoom.ver{-webkit-transform:scale(1);transform:scale(1)}
 .capa.mesa{background:#2b2118;background-image:-webkit-radial-gradient(center,ellipse,#4a3a2a 0%,#1e1610 100%);background-image:radial-gradient(ellipse at center,#4a3a2a 0%,#1e1610 100%)}
 .pol{position:absolute;background:#f7f5ef;padding:1.6vh 1.6vh 7vh 1.6vh;box-shadow:0 1.5vh 4vh rgba(0,0,0,.6);-webkit-transition:opacity 1s,-webkit-transform 1s ease-out;transition:opacity 1s,transform 1s ease-out;opacity:0}
+.capa video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
 .pol .im{width:100%;height:100%;background-size:cover;background-position:center}
 .pol .tx{position:absolute;left:0;right:0;bottom:1.8vh;text-align:center;color:#555;font-family:'Marker Felt','Noteworthy','Bradley Hand',cursive;font-size:3vh}
 .foto{position:absolute;left:0;top:0;width:100%;height:100%;background-size:contain;background-position:center;background-repeat:no-repeat;-webkit-transform-origin:center;transform-origin:center}
@@ -159,12 +160,29 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
       })(ps[q], q);
     });
   }
+  function esVideo(i) { return /\.mp4$/i.test(lista[i].nombre); }
+  function videoSlide(idx) {
+    var sig = capas[1 - activa]; sig.removeAttribute('data-mesa');
+    sig.innerHTML = '<video muted playsinline webkit-playsinline autoplay preload="auto"></video>';
+    var v = sig.children[0], hecho = false;
+    function seguir() { if (hecho) return; hecho = true; clearTimeout(seguro); if (!pausado) avanzar(1); }
+    v.muted = true;
+    v.onended = seguir;
+    v.onerror = seguir;
+    var seguro = setTimeout(seguir, 45000);
+    v.src = urlFoto(idx);
+    try { var pr = v.play(); if (pr && pr['catch']) pr['catch'](function () {}); } catch (e) {}
+    entrar(sig);
+    clearTimeout(timer);
+  }
   function mostrar(idx) {
+    if (esVideo(idx)) { videoSlide(idx); return; }
+    var fotos = []; for (var z = 0; z < lista.length; z++) if (!esVideo(z)) fotos.push(z);
     var r = Math.random(), ancho = window.innerWidth > window.innerHeight;
-    if (lista.length >= 3 && r < 0.25) {
+    if (fotos.length >= 3 && r < 0.25) {
       // collage de 3 o 4 fotos
-      var n = Math.min(lista.length, Math.random() < 0.5 ? 3 : 4), idxs = [idx];
-      while (idxs.length < n) { var c = Math.floor(Math.random() * lista.length); if (idxs.indexOf(c) < 0) idxs.push(c); }
+      var n = Math.min(fotos.length, Math.random() < 0.5 ? 3 : 4), idxs = [idx];
+      while (idxs.length < n) { var c = fotos[Math.floor(Math.random() * fotos.length)]; if (idxs.indexOf(c) < 0) idxs.push(c); }
       var L3 = ancho ? [[6, 10, 30, 70], [36, 6, 30, 70], [66, 14, 28, 68]] : [[6, 6, 52, 40], [40, 30, 54, 40], [8, 54, 52, 40]];
       var L4 = ancho ? [[4, 6, 26, 62], [28, 30, 26, 62], [52, 4, 26, 62], [72, 28, 24, 62]] : [[4, 4, 46, 36], [50, 8, 46, 36], [6, 50, 46, 36], [48, 56, 46, 36]];
       polaroids(idxs, n === 3 ? L3 : L4);
@@ -172,7 +190,8 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
       // una foto impresa sobre la mesa
       polaroids([idx], ancho ? [[30, 8, 40, 80]] : [[10, 16, 80, 62]]);
     } else kenburns(idx);
-    if (orden.length > 1) { var p = new Image(); p.src = urlFoto(orden[(pos + 1) % orden.length]); }
+    var nx = orden.length > 1 ? orden[(pos + 1) % orden.length] : -1;
+    if (nx >= 0 && !esVideo(nx)) { var p = new Image(); p.src = urlFoto(nx); }
   }
 
   function avanzar(paso) {
@@ -180,8 +199,9 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
     pos += paso;
     if (pos >= orden.length) { orden = mezclar(lista.length); pos = 0; }
     if (pos < 0) pos = orden.length - 1;
-    mostrar(orden[pos]);
-    programar(SEGUNDOS);
+    var cual = orden[pos];
+    mostrar(cual);
+    if (!esVideo(cual)) programar(SEGUNDOS);
   }
 
   function programar(s) {
@@ -195,7 +215,7 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
         if (!lista.length) { $('msg').style.display = 'block'; $('msg').innerHTML = 'No pude cargar las fotos (' + err.message + '). Reintento en un minuto.'; }
         setTimeout(cargar, 60000); return;
       }
-      datos = datos.filter(function (f) { return /\.jpe?g$/i.test(f.nombre); });
+      datos = datos.filter(function (f) { return /\.(jpe?g|mp4)$/i.test(f.nombre); });
       var habia = lista.length;
       if (datos.length !== habia || (datos[0] && lista[0] && datos[0].nombre !== lista[0].nombre)) {
         lista = datos; orden = mezclar(lista.length); pos = -1;
