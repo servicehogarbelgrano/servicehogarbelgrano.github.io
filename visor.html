@@ -152,9 +152,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;overflow:hid
 
   // Menú al tocar
   document.body.addEventListener('click', function (e) {
+    if ($('claveBox').style.display === 'block') return;
     // Dentro del reloj: tocar la pantalla vuelve al reloj
     if (window.parent !== window && window.parent.cerrarFotos) { window.parent.cerrarFotos(); return; }
-    if ($('claveBox').style.display === 'block') return;
     if (e.target.id === 'menu' || e.target.id === 'bCerrar') { $('menu').style.display = 'none'; return; }
     if ($('menu').style.display !== 'block') $('menu').style.display = 'block';
   });

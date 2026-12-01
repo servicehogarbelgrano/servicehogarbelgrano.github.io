@@ -321,6 +321,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 (function () {
   var ESPERA = 2 * 60000;   // minutos sin tocar la pantalla antes de pasar las fotos
   var caja = document.getElementById('fotos'), espera = null;
+  // Clave de las fotos: ?k=clave en el link del reloj (la app de inicio no comparte datos con Safari)
+  var mk = /[?&#]k=([^&#]+)/.exec(location.href);
+  if (mk) { try { localStorage.setItem('clave-fotos', decodeURIComponent(mk[1])); } catch (e) {} }
   function abrir() {
     if (caja.style.display === 'block') return;
     caja.innerHTML = '<iframe src="visor.html"></iframe>';
