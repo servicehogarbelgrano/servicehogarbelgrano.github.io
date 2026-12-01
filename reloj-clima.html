@@ -99,6 +99,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 #rpanel .rb.sel{background:#1d5fa8}
 #restado{color:#aaa;font-size:3.6vw;min-height:1.3em;margin:1vh 0 2vh}
 @media (orientation:landscape){#restado{font-size:3.4vh}}
+body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #cchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
 #err{color:#f88;text-align:center;font-size:3vw;margin-top:1vh;min-height:1em}
 @media (orientation:landscape){#err{font-size:3vh}}
 </style>
@@ -390,6 +391,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
       if ((panel && panel.style.display === 'block') || (chip && chip.className === 'ring')) { reiniciar(); return; }
       var ck = ''; try { ck = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
       if (!ck) return;   // sin clave no tapa el reloj (se carga tocando Fotos)
+      if (window.modoNoche) { reiniciar(); return; }   // de noche no pasa fotos (mucha luz)
       abrir();
     }, ESPERA);
   }
@@ -627,6 +629,13 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   $('rpanel').addEventListener('click', function () { programarCierre(10); }, true);
   $('rpanel').addEventListener('touchstart', function () { programarCierre(10); }, true);
   $('rchip').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('rpanel').style.display = 'block'; programarCierre(10); };
+  // Modo noche: de 23 a 7 h todo en rojo oscuro, sin fotos
+  function noche() {
+    var h = new Date().getHours(), n = (h >= 23 || h < 7);
+    document.body.className = n ? 'noche' : '';
+    window.modoNoche = n;
+  }
+  noche(); setInterval(noche, 60000);
   function ubicar() {
     var f = document.getElementById('fchip');
     if (f) $('rchip').style.left = (f.offsetLeft + f.offsetWidth + 10) + 'px';
