@@ -11,6 +11,14 @@
 html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:-apple-system,Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .capa{position:absolute;left:0;top:0;right:0;bottom:0;opacity:0;overflow:hidden;-webkit-transition:opacity 2s ease-in-out;transition:opacity 2s ease-in-out}
 .capa.ver{opacity:1}
+.capa.e-slide{-webkit-transform:translateX(100%);transform:translateX(100%);opacity:1;-webkit-transition:-webkit-transform 1.4s ease-out;transition:transform 1.4s ease-out}
+.capa.e-slide.ver{-webkit-transform:translateX(0);transform:translateX(0)}
+.capa.e-zoom{-webkit-transform:scale(1.25);transform:scale(1.25);-webkit-transition:opacity 1.6s,-webkit-transform 1.6s ease-out;transition:opacity 1.6s,transform 1.6s ease-out}
+.capa.e-zoom.ver{-webkit-transform:scale(1);transform:scale(1)}
+.capa.mesa{background:#2b2118;background-image:-webkit-radial-gradient(center,ellipse,#4a3a2a 0%,#1e1610 100%);background-image:radial-gradient(ellipse at center,#4a3a2a 0%,#1e1610 100%)}
+.pol{position:absolute;background:#f7f5ef;padding:1.6vh 1.6vh 7vh 1.6vh;box-shadow:0 1.5vh 4vh rgba(0,0,0,.6);-webkit-transition:opacity 1s,-webkit-transform 1s ease-out;transition:opacity 1s,transform 1s ease-out;opacity:0}
+.pol .im{width:100%;height:100%;background-size:cover;background-position:center}
+.pol .tx{position:absolute;left:0;right:0;bottom:1.8vh;text-align:center;color:#555;font-family:'Marker Felt','Noteworthy','Bradley Hand',cursive;font-size:3vh}
 .foto{position:absolute;left:0;top:0;width:100%;height:100%;background-size:contain;background-position:center;background-repeat:no-repeat;-webkit-transform-origin:center;transform-origin:center}
 #msg{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:4vh;color:#aaa;z-index:6;padding:0 8vw}
 #menu{display:none;position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.55);z-index:10;text-align:center;padding-top:30vh}
@@ -80,7 +88,7 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
 
   function urlFoto(i) { return URL_SB + '/storage/v1/object/public/fotos/' + lista[i].nombre; }
 
-  // Efectos: cada foto entra con fundido y un movimiento lento distinto
+  // Efectos: movimiento lento (Ken Burns), foto impresa (polaroid) o collage de varias
   var EFECTOS = [
     ['scale(1)', 'scale(1.12)'],
     ['scale(1.12)', 'scale(1)'],
@@ -89,33 +97,82 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
     ['scale(1.1) translate(0,3%)', 'scale(1.1) translate(0,-3%)'],
     ['scale(1.05) rotate(-1deg)', 'scale(1.12) rotate(1deg)']
   ];
-
+  var ENTRADAS = ['', '', 'e-slide', 'e-zoom'];
+  var MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  function al(a) { return a[Math.floor(Math.random() * a.length)]; }
   function poner(el, t) { el.style.webkitTransform = t; el.style.transform = t; }
-
-  function mostrar(idx) {
-    var url = urlFoto(idx);
-    var img = new Image();
-    img.onload = function () {
-      var sig = capas[1 - activa];
-      var foto = sig.children[0];
-      var ef = EFECTOS[Math.floor(Math.random() * EFECTOS.length)];
-      foto.style.webkitTransition = foto.style.transition = 'none';
+  function fechaDe(i) {
+    var m = /\/(\d{13})-/.exec(lista[i].nombre); if (!m) return '';
+    var d = new Date(parseInt(m[1], 10)); return d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  function precargar(idxs, cb) {
+    var faltan = idxs.length, ok = [];
+    idxs.forEach(function (i) {
+      var im = new Image();
+      im.onload = function () { ok.push(i); if (--faltan === 0) cb(ok); };
+      im.onerror = function () { if (--faltan === 0) cb(ok); };
+      im.src = urlFoto(i);
+    });
+  }
+  function entrar(sig) {
+    var ent = al(ENTRADAS);
+    sig.className = 'capa ' + ent + (sig.getAttribute('data-mesa') ? ' mesa' : '');
+    sig.style.zIndex = 2; capas[activa].style.zIndex = 1;
+    sig.offsetWidth;
+    sig.className += ' ver';
+    var vieja = capas[activa];
+    setTimeout(function () { if (capas[activa] !== vieja) { vieja.className = 'capa'; vieja.innerHTML = ''; } }, 1700);
+    activa = 1 - activa;
+    $('msg').style.display = 'none';
+  }
+  function kenburns(idx) {
+    precargar([idx], function (ok) {
+      if (!ok.length) { programar(2); return; }
+      var sig = capas[1 - activa]; sig.removeAttribute('data-mesa');
+      sig.innerHTML = '<div class="foto"></div>';
+      var foto = sig.children[0], ef = al(EFECTOS);
       poner(foto, ef[0]);
-      foto.style.backgroundImage = 'url("' + url + '")';
-      sig.offsetWidth; // fuerza el reinicio de la animación
+      foto.style.backgroundImage = 'url("' + urlFoto(idx) + '")';
+      sig.offsetWidth;
       var dur = (SEGUNDOS + 3) + 's linear';
-      foto.style.webkitTransition = '-webkit-transform ' + dur;
-      foto.style.transition = 'transform ' + dur;
+      foto.style.webkitTransition = '-webkit-transform ' + dur; foto.style.transition = 'transform ' + dur;
       poner(foto, ef[1]);
-      sig.className = 'capa ver';
-      capas[activa].className = 'capa';
-      activa = 1 - activa;
-      $('msg').style.display = 'none';
-      // precarga la siguiente
-      if (orden.length > 1) { var p = new Image(); p.src = urlFoto(orden[(pos + 1) % orden.length]); }
-    };
-    img.onerror = function () { programar(2); };
-    img.src = url;
+      entrar(sig);
+    });
+  }
+  function polaroids(idxs, lugares) {
+    precargar(idxs, function (ok) {
+      if (!ok.length) { programar(2); return; }
+      var sig = capas[1 - activa]; sig.setAttribute('data-mesa', '1');
+      var h = '';
+      for (var k = 0; k < ok.length; k++) {
+        var L = lugares[k], rot = (Math.random() * 14 - 7).toFixed(1);
+        h += '<div class="pol" data-rot="' + rot + '" style="left:' + L[0] + '%;top:' + L[1] + '%;width:' + L[2] + '%;height:' + L[3] + '%">' +
+          '<div class="im" style="background-image:url(&quot;' + urlFoto(ok[k]) + '&quot;)"></div><div class="tx">' + fechaDe(ok[k]) + '</div></div>';
+      }
+      sig.innerHTML = h;
+      var ps = sig.children;
+      for (var j = 0; j < ps.length; j++) poner(ps[j], 'scale(1.4) rotate(' + (ps[j].getAttribute('data-rot') * 3) + 'deg)');
+      entrar(sig);
+      for (var q = 0; q < ps.length; q++) (function (el, q) {
+        setTimeout(function () { el.style.opacity = 1; poner(el, 'scale(1) rotate(' + el.getAttribute('data-rot') + 'deg)'); }, 400 + q * 900);
+      })(ps[q], q);
+    });
+  }
+  function mostrar(idx) {
+    var r = Math.random(), ancho = window.innerWidth > window.innerHeight;
+    if (lista.length >= 3 && r < 0.25) {
+      // collage de 3 o 4 fotos
+      var n = Math.min(lista.length, Math.random() < 0.5 ? 3 : 4), idxs = [idx];
+      while (idxs.length < n) { var c = Math.floor(Math.random() * lista.length); if (idxs.indexOf(c) < 0) idxs.push(c); }
+      var L3 = ancho ? [[6, 10, 30, 70], [36, 6, 30, 70], [66, 14, 28, 68]] : [[6, 6, 52, 40], [40, 30, 54, 40], [8, 54, 52, 40]];
+      var L4 = ancho ? [[4, 6, 26, 62], [28, 30, 26, 62], [52, 4, 26, 62], [72, 28, 24, 62]] : [[4, 4, 46, 36], [50, 8, 46, 36], [6, 50, 46, 36], [48, 56, 46, 36]];
+      polaroids(idxs, n === 3 ? L3 : L4);
+    } else if (r < 0.5) {
+      // una foto impresa sobre la mesa
+      polaroids([idx], ancho ? [[30, 8, 40, 80]] : [[10, 16, 80, 62]]);
+    } else kenburns(idx);
+    if (orden.length > 1) { var p = new Image(); p.src = urlFoto(orden[(pos + 1) % orden.length]); }
   }
 
   function avanzar(paso) {
