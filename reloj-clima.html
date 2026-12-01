@@ -90,6 +90,8 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#ferAviso{font-size:4vh}}
 #rchip{position:fixed;top:1.5vh;left:30vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
 @media (orientation:landscape){#rchip{font-size:3.4vh;padding:1vh 2vw}}
+#cchip{position:fixed;top:1.5vh;left:50vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
+@media (orientation:landscape){#cchip{font-size:3.4vh;padding:1vh 2vw}}
 #rchip.on{background:#1d5fa8;border-color:#4a8ad6}
 #rpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:10;text-align:center;padding:5vh 5vw;box-sizing:border-box;overflow:auto}
 #rpanel .rb{display:block;margin:1.4vh auto;max-width:520px;padding:2.4vh 4vw;border-radius:16px;background:#1f2a38;color:#fff;font-size:5vw}
@@ -128,6 +130,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 </div>
 
 <div id="rchip">&#128251;</div>
+<div id="cchip">&#128247;</div>
 <div id="rpanel">
   <div style="font-size:6vh">&#128251; Radio</div>
   <div id="restado">Tocá una radio</div>
@@ -627,7 +630,23 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   function ubicar() {
     var f = document.getElementById('fchip');
     if (f) $('rchip').style.left = (f.offsetLeft + f.offsetWidth + 10) + 'px';
+    var r = $('rchip'); $('cchip').style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px';
   }
+  // Camara: intenta abrir la app de EZVIZ
+  $('cchip').onclick = function (e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    var t0 = new Date().getTime();
+    window.location.href = 'ezviz://';
+    setTimeout(function () {
+      if (new Date().getTime() - t0 < 2500 && !document.hidden) {
+        var a = document.getElementById('ferAviso');
+        a.style.background = '#333';
+        a.innerHTML = 'No pude abrir la app de EZVIZ desde acá.<br>Abrila desde su ícono.';
+        a.style.display = 'block';
+        setTimeout(function () { a.style.display = 'none'; }, 5000);
+      }
+    }, 2000);
+  };
   ubicar(); setTimeout(ubicar, 500);
   window.addEventListener('resize', ubicar); window.addEventListener('orientationchange', function () { setTimeout(ubicar, 300); });
   pintar();
