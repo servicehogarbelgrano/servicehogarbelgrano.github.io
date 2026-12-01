@@ -49,6 +49,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#fchip{font-size:3.4vh;padding:1vh 2vw}}
 #tchip.run{background:#0a6;border-color:#0c8}
 #tchip.ring{background:#d22;border-color:#f66}
+#fotos{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:8;background:#000;overflow:hidden}
+#fotos iframe{border:0;width:100%;height:100%;display:block}
+#tchip.run,#tchip.ring{z-index:9}
 #tpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.94);z-index:10;text-align:center;padding:5vh 5vw;box-sizing:border-box;overflow:auto}
 #tdisp{font-size:20vw;font-weight:200;line-height:1.1;margin-top:3vh}
 @media (orientation:landscape){#tdisp{font-size:26vh}}
@@ -84,6 +87,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 </div>
 
 <a id="fchip" href="visor.html">&#128444; Fotos</a>
+<div id="fotos"></div>
 <div id="tchip">&#9201; Temporizador</div>
 <div id="tpanel">
   <div id="tmsg">Elegí un tiempo y arranca solo</div>
@@ -310,6 +314,36 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
   loadCache();
   load();
   setInterval(load, 15 * 60 * 1000);
+})();
+</script>
+<script>
+// Fotos dentro de la misma página (sin salir del reloj)
+(function () {
+  var ESPERA = 2 * 60000;   // minutos sin tocar la pantalla antes de pasar las fotos
+  var caja = document.getElementById('fotos'), espera = null;
+  function abrir() {
+    if (caja.style.display === 'block') return;
+    caja.innerHTML = '<iframe src="visor.html"></iframe>';
+    caja.style.display = 'block';
+  }
+  function reiniciar() {
+    clearTimeout(espera);
+    espera = setTimeout(function () {
+      // no tapar el temporizador abierto o sonando
+      var panel = document.getElementById('tpanel'), chip = document.getElementById('tchip');
+      if ((panel && panel.style.display === 'block') || (chip && chip.className === 'ring')) { reiniciar(); return; }
+      abrir();
+    }, ESPERA);
+  }
+  document.getElementById('fchip').onclick = function (e) {
+    if (e) { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); }
+    abrir();
+    return false;
+  };
+  window.cerrarFotos = function () { caja.style.display = 'none'; caja.innerHTML = ''; reiniciar(); };
+  document.addEventListener('touchstart', reiniciar, true);
+  document.addEventListener('click', reiniciar, true);
+  reiniciar();
 })();
 </script>
 </body>

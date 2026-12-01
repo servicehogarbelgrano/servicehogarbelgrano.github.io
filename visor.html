@@ -28,7 +28,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;overflow:hid
   <span class="b" id="bAnt">&#9664; Anterior</span>
   <span class="b" id="bPausa">&#10074;&#10074; Pausar</span>
   <span class="b" id="bSig">Siguiente &#9654;</span><br>
-  <a class="b" href="reloj-clima.html">&#128336; Reloj y clima</a>
+  <a class="b" id="bReloj" href="reloj-clima.html">&#128336; Reloj y clima</a>
   <span class="b" id="bOtra">Cambiar clave</span>
   <span class="b" id="bCerrar">Cerrar</span>
 </div>
@@ -152,6 +152,8 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;overflow:hid
 
   // Menú al tocar
   document.body.addEventListener('click', function (e) {
+    // Dentro del reloj: tocar la pantalla vuelve al reloj
+    if (window.parent !== window && window.parent.cerrarFotos) { window.parent.cerrarFotos(); return; }
     if ($('claveBox').style.display === 'block') return;
     if (e.target.id === 'menu' || e.target.id === 'bCerrar') { $('menu').style.display = 'none'; return; }
     if ($('menu').style.display !== 'block') $('menu').style.display = 'block';
@@ -164,6 +166,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;overflow:hid
     if (pausado) clearTimeout(timer); else programar(SEGUNDOS);
   };
 
+  $('bReloj').onclick = function () {
+    if (window.parent !== window && window.parent.cerrarFotos) { window.parent.cerrarFotos(); return false; }
+  };
   $('bOtra').onclick = function () {
     try { localStorage.removeItem('clave-fotos'); } catch (e) {}
     location.href = location.pathname;
