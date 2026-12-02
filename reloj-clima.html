@@ -99,6 +99,8 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#restado{font-size:3.4vh}}
 body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
 @media (orientation:portrait){#wrap{padding-top:9vh}}
+#activar{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:rgba(0,0,0,.82);color:#fff;text-align:center;padding-top:25vh;font-size:6vh;cursor:pointer}
+#uchip{display:none;position:fixed;bottom:2vh;right:2vw;background:#1d5fa8;color:#fff;border-radius:30px;padding:1vh 2.5vw;font-size:3vh;z-index:6;cursor:pointer}
 #nchip{display:none;position:fixed;bottom:2vh;left:2vw;background:#222;color:#fff;border-radius:30px;padding:1vh 2.5vw;font-size:3vh;z-index:6;border:1px solid #444;cursor:pointer}
 #kbox{display:none;position:fixed;left:10vw;right:10vw;bottom:3vh;background:#5a1d1d;color:#fff;border-radius:16px;padding:2vh 3vw;text-align:center;font-size:3vh;z-index:14}
 #kbox input{font-size:3.4vh;padding:1.2vh;border-radius:10px;border:1px solid #888;background:#111;color:#fff;width:40vw;text-align:center}
@@ -165,8 +167,10 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   <span class="rb" id="rcerrar" style="background:#333">Cerrar</span>
 </div>
 <audio id="raudio" preload="none"></audio>
+<div id="activar"><div style="font-size:12vh">&#128266;</div><div>Tocá la pantalla</div><div style="font-size:3vh;color:#bbb;margin-top:2vh">para que puedan sonar la alarma, la radio y los avisos</div></div>
 <div id="achip">&#9200;</div>
 <div id="nchip"></div>
+<div id="uchip">&#8635; Hay una versión nueva: tocá para actualizar</div>
 <div id="kbox"><div style="margin-bottom:1vh">Falta la clave de familia (no se ven fotos, alarmas ni cumpleaños)</div><input type="text" id="kinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="clave"><span class="ab" id="kok" style="background:#0a6">Guardar</span></div>
 <div id="apanel">
   <div style="font-size:5vh" id="atitulo">&#9200; Alarmas</div>
@@ -795,11 +799,15 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   window.radioNombres = []; for (var rn = 0; rn < RADIOS.length; rn++) window.radioNombres.push(RADIOS[rn].n);
   // El iPad solo deja sonar audio si antes hubo un toque: con el primer toque se habilita en silencio
   var habilitado = false;
-  document.addEventListener('touchstart', function () {
+  function activado() { var c = document.getElementById('activar'); if (c) c.style.display = 'none'; }
+  function habilitar() {
+    activado();
     if (habilitado) return; habilitado = true;
     try { if (window.relojUnlock) window.relojUnlock(); } catch (e) {}
     if (actual < 0) { try { audio.src = SILENCIO; var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {} }
-  }, true);
+  }
+  document.addEventListener('touchstart', habilitar, true);
+  document.addEventListener('click', habilitar, true);
   ubicar(); setTimeout(ubicar, 500); setInterval(ubicar, 1000);   // el temporizador cambia de ancho
   window.addEventListener('resize', ubicar); window.addEventListener('orientationchange', function () { setTimeout(ubicar, 300); });
   pintar();
@@ -1077,7 +1085,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-10';
+var VERSION_RELOJ = 'v-20261201-11';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1093,9 +1101,13 @@ var VERSION_RELOJ = 'v-20261201-10';
       if (x.readyState !== 4 || x.status !== 200) return;
       var m = /VERSION_RELOJ = '([^']+)'/.exec(x.responseText);
       if (!m || m[1] === VERSION_RELOJ) return;
-      if (ocupado()) { setTimeout(revisar, 60000); return; }
-      var k = ''; try { k = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
-      location.replace('reloj-clima.html?' + (k ? 'k=' + encodeURIComponent(k) + '&' : '') + 'v=' + new Date().getTime());
+      // no se recarga sola: después de recargar, el iPad bloquea el sonido hasta un toque y la alarma quedaría muda
+      var u = document.getElementById('uchip'); u.style.display = 'block';
+      u.onclick = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var k = ''; try { k = localStorage.getItem('clave-fotos') || ''; } catch (er) {}
+        location.replace('reloj-clima.html?' + (k ? 'k=' + encodeURIComponent(k) + '&' : '') + 'v=' + new Date().getTime());
+      };
     };
     x.send();
   }
