@@ -699,8 +699,16 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       if (listo || i !== actual || mio !== intento) return; listo = true;
       var er = audio.error ? ' error ' + audio.error.code : '';
       try { window.ultimoErrorRadio = (window.ultimoDiagRadio || '') + ' | ' + (n + 1) + er + ' red ' + audio.networkState + ' listo ' + audio.readyState; } catch (e) {}
-      probar(i, urls, n + 1);
+      // El iPad solo deja cargar audio con un toque: el próximo intento lo arranca el usuario con un botón
+      if (n + 1 >= urls.length) { probar(i, urls, n + 1); return; }
+      estado('No conectó ' + RADIOS[i].n + ' (' + (n + 1) + ')<br><small style="color:#777">' + diag.join(' · ') + '</small>' +
+        '<br><span class="rb" id="rotra" style="background:#a86b00;margin-top:1.5vh">Probar otra forma (' + (n + 2) + ')</span>');
+      var b = document.getElementById('rotra');
+      if (b) b.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); programarCierre(30); probar(i, urls, n + 1); };
+      programarCierre(30);
     }
+    // si a los 6 s no cargó nada y el iPad frenó la descarga, ya es un fallo
+    setTimeout(function () { if (!listo && i === actual && mio === intento && audio.readyState === 0 && audio.networkState !== 2) fallo(); }, 6000);
     audio.onplaying = function () {
       if (i !== actual || mio !== intento) return; listo = true;
       estado('&#9654; Sonando ' + RADIOS[i].n);
@@ -1020,7 +1028,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-6';
+var VERSION_RELOJ = 'v-20261201-7';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
