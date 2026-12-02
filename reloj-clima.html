@@ -620,7 +620,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 // Radio: busca el stream de cada radio en radio-browser.info y prueba hasta que una suene
 (function () {
   var RADIOS = [
-    { n: 'Aspen 102.3', q: 'Aspen', s: 'ASPEN.mp3', h: 'ASPENAAC.m3u8' },
+    { n: 'Aspen 102.3', q: 'Aspen', s: 'ASPEN.mp3', h: 'ASPENAAC.m3u8', solo: true },   // pedido: Aspen solo con su MP3
     { n: 'La 100', q: 'La 100', s: 'FM999_56.mp3', h: 'FM999_56AAC.m3u8' },
     { n: 'Radio Mitre', q: 'Mitre', s: 'AM790_56.mp3', h: 'AM790_56AAC.m3u8' },
     { n: 'Rock & Pop', q: 'Rock & Pop', s: 'ROCKANDPOP.mp3', h: 'ROCKANDPOPAAC.m3u8' },
@@ -638,6 +638,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   // Pruebas en el iPad 4: Mitre y La 100 conectaron con el MP3 https, Metro con todos.
   // El http lo bloquea el iPad. Orden: MP3 https, AAC directo, HLS; 20 s cada uno (el iPad es lento)
   function opciones(i) {
+    if (RADIOS[i].solo) return [oficial(i)];
     var l = [oficial(i), STW + RADIOS[i].h.replace('.m3u8', '.aac')];
     if (hls) l.push(STW + RADIOS[i].h);
     // (las variantes _SC no suenan en el iPad: probado en Safari)
@@ -678,6 +679,14 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   function probar(i, urls, n) {
     if (i !== actual) return;
     if (n >= urls.length) {
+      if (RADIOS[i].solo) {
+        estado('No conectó ' + RADIOS[i].n + '<br><small style="color:#777">' + (window.ultimoDiagRadio || '') + '</small>' +
+          '<br><span class="rb" id="rotra" style="background:#a86b00;margin-top:1.5vh">Reintentar</span>');
+        var rb = document.getElementById('rotra');
+        if (rb) rb.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); programarCierre(30); probar(i, urls, 0); };
+        programarCierre(30);
+        return;
+      }
       if (!buscado) { buscado = true; buscarYProbar(i); return; }
       estado('No pude hacer sonar ' + RADIOS[i].n + '.<br><small style="color:#888">' + (window.ultimoErrorRadio || '') + '</small>'); actual = -1; pintar();
       try { audio.pause(); } catch (e) {}
@@ -708,7 +717,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       programarCierre(30);
     }
     // si a los 6 s no cargó nada y el iPad frenó la descarga, ya es un fallo
-    setTimeout(function () { if (!listo && i === actual && mio === intento && audio.readyState === 0 && audio.networkState !== 2) fallo(); }, 6000);
+    if (!RADIOS[i].solo) setTimeout(function () { if (!listo && i === actual && mio === intento && audio.readyState === 0 && audio.networkState !== 2) fallo(); }, 6000);
     audio.onplaying = function () {
       if (i !== actual || mio !== intento) return; listo = true;
       estado('&#9654; Sonando ' + RADIOS[i].n);
@@ -1028,7 +1037,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-7';
+var VERSION_RELOJ = 'v-20261201-8';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
