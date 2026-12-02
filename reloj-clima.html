@@ -868,7 +868,8 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   setInterval(revisar, 5000);
 
   // ---------- Mensaje grande ----------
-  var mostrado = null;
+  var mostrado = null, repetir = null;
+  function tresPitidos() { var n = 0; beep(); var t = setInterval(function () { n++; beep(); if (n >= 2) clearInterval(t); }, 700); }
   function buscarMensaje() {
     var c = clave(); if (!c || mostrado) return;
     rpc('mensaje_actual', { p_clave: c }, function (l) {
@@ -878,14 +879,16 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       $('mtexto').appendChild(document.createTextNode(mostrado.texto));
       try { if (window.cerrarFotos) window.cerrarFotos(); } catch (e) {}
       $('mensaje').style.display = 'block';
-      var n = 0; beep();
-      var t = setInterval(function () { n++; beep(); if (n >= 2) clearInterval(t); }, 700);
+      // 3 pitidos ahora y se repiten cada 30 s, hasta 6 veces (3 minutos) o hasta que lo toquen
+      tresPitidos(); var veces = 0;
+      clearInterval(repetir);
+      repetir = setInterval(function () { veces++; if (!mostrado || veces > 6) { clearInterval(repetir); return; } tresPitidos(); }, 30000);
     });
   }
   function cerrarMensaje(e) {
     if (e && e.preventDefault) e.preventDefault();
     if (!mostrado) return;
-    var m = mostrado; $('mensaje').style.display = 'none';
+    var m = mostrado; $('mensaje').style.display = 'none'; clearInterval(repetir);
     rpc('marcar_visto', { p_clave: clave(), p_id: m.id }, function () { mostrado = null; }, function () { mostrado = null; });
   }
   $('mensaje').addEventListener('touchend', cerrarMensaje, false);

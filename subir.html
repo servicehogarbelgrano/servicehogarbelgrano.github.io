@@ -415,11 +415,23 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
   function cargarMsg() {
     rpc('mensajes_recientes', { p_clave: clave }).then(function (lista) {
       var c = $('msgLista'); c.innerHTML = '';
-      (lista || []).slice(0, 3).forEach(function (m) {
+      (lista || []).forEach(function (m) {
         var d = document.createElement('div'); d.className = 'rec';
         var sp = document.createElement('span'); sp.textContent = m.texto;
         var sm = document.createElement('small'); sm.textContent = horaCorta(m.creado) + (m.visto ? ' · visto ' + horaCorta(m.visto) + ' ✓' : ' · todavía sin ver');
-        sp.appendChild(sm); d.appendChild(sp); c.appendChild(d);
+        sp.appendChild(sm); d.appendChild(sp);
+        var re = document.createElement('b'); re.textContent = 'Reenviar'; re.style.background = '#1d5fa8';
+        re.onclick = function () {
+          var est = $('msgEstado'); est.className = ''; est.textContent = 'Mandando...';
+          // se borra el viejo y se manda de nuevo, así no se repite en la lista
+          rpc('enviar_mensaje', { p_clave: clave, p_texto: m.texto })
+            .then(function () { return rpc('borrar_mensaje', { p_clave: clave, p_id: m.id }); })
+            .then(function () { est.className = 'ok'; est.textContent = 'Reenviado, aparece en el iPad en unos segundos.'; cargarMsg(); })
+            .catch(function (e) { est.className = 'mal'; est.textContent = 'No se pudo reenviar (' + e.message + ').'; });
+        };
+        var bo = document.createElement('b'); bo.textContent = 'Borrar';
+        bo.onclick = function () { rpc('borrar_mensaje', { p_clave: clave, p_id: m.id }).then(cargarMsg); };
+        d.appendChild(re); d.appendChild(bo); c.appendChild(d);
       });
     }).catch(function () {});
   }
