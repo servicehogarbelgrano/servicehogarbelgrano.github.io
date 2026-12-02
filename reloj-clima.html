@@ -103,6 +103,10 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
 @media (orientation:landscape){#achip{font-size:3.4vh;padding:1vh 2vw}}
 #achip.on{background:#6a4a00;border-color:#d9a400}
 #apanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.96);z-index:10;text-align:center;padding:3vh 4vw;box-sizing:border-box;overflow:auto}
+.afila{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between;max-width:720px;margin:1vh auto;background:#1a1a1a;border-radius:16px;padding:1vh 3vw;text-align:left;cursor:pointer}
+.afila .h{font-size:7vh;font-weight:200;line-height:1.1}
+.afila .d{color:#999;font-size:2.6vh}
+.afila.off .h{color:#666}
 #ruedas{position:relative;display:inline-block;margin:1.5vh 0;background:#111;border-radius:20px;padding:0 3vw}
 .rueda{display:inline-block;vertical-align:middle;width:16vh;overflow-y:scroll;-webkit-overflow-scrolling:touch;text-align:center}
 .rueda::-webkit-scrollbar{display:none}
@@ -160,13 +164,19 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <audio id="raudio" preload="none"></audio>
 <div id="achip">&#9200;</div>
 <div id="apanel">
-  <div style="font-size:5vh">&#9200; Despertador</div>
-  <div id="ruedas"><div class="rueda" id="rHora"></div><span id="rdos">:</span><div class="rueda" id="rMin"></div><div id="rbanda"></div></div>
-  <div style="color:#888;font-size:2.6vh">Deslizá los números para arriba o para abajo</div>
-  <div style="margin-top:1.5vh"><span class="ab" id="aTodos">Todos los días</span><span class="ab" id="aSemana">Lunes a viernes</span></div>
-  <div style="margin-top:1.5vh;color:#aaa;font-size:3vh">Suena con:</div>
-  <div id="asonidos"></div>
-  <div style="margin-top:2vh"><span class="ab" id="aActivo">Activado</span><span class="ab" id="aGuardar" style="background:#0a6">Guardar</span><span class="ab" id="aCerrar">Cerrar</span></div>
+  <div style="font-size:5vh" id="atitulo">&#9200; Alarmas</div>
+  <div id="aLista">
+    <div id="aFilas"></div>
+    <div style="margin-top:2vh"><span class="ab" id="aNueva" style="background:#0a6">+ Agregar alarma</span><span class="ab" id="aCerrar">Cerrar</span></div>
+  </div>
+  <div id="aEditar" style="display:none">
+    <div id="ruedas"><div class="rueda" id="rHora"></div><span id="rdos">:</span><div class="rueda" id="rMin"></div><div id="rbanda"></div></div>
+    <div style="color:#888;font-size:2.6vh">Deslizá los números para arriba o para abajo</div>
+    <div style="margin-top:1.5vh"><span class="ab" id="aTodos">Todos los días</span><span class="ab" id="aSemana">Lunes a viernes</span><span class="ab" id="aFinde">Fin de semana</span></div>
+    <div style="margin-top:1.5vh;color:#aaa;font-size:3vh">Suena con:</div>
+    <div id="asonidos"></div>
+    <div style="margin-top:2vh"><span class="ab" id="aGuardar" style="background:#0a6">Guardar</span><span class="ab" id="aBorrar" style="background:#c33">Borrar</span><span class="ab" id="aVolver">Volver</span></div>
+  </div>
   <div id="aestado" style="color:#aaa;font-size:3vh;margin-top:1.5vh;min-height:1.2em"></div>
 </div>
 <div id="alarma">
@@ -764,21 +774,70 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function cortar(e) { if (e && e.stopPropagation) e.stopPropagation(); }
 
-  // ---------- Despertador ----------
-  var conf = null; try { conf = JSON.parse(localStorage.getItem('despertador') || 'null'); } catch (e) {}
-  var edit = null, disparado = '', posponerHasta = 0, sonando = false, pitidos = null, chequeoRadio = null, finAuto = null;
-  function nombreSonido(r) { return r < 0 ? 'pitido' : ((window.radioNombres && window.radioNombres[r]) || 'radio'); }
+  // ---------- Alarmas (varias por día) ----------
+  var alarmas = []; try { alarmas = JSON.parse(localStorage.getItem('alarmas') || '[]') || []; } catch (e) {}
+  var conf = null, edit = null, disparado = {}, posponerHasta = 0, sonando = false, pitidos = null, chequeoRadio = null, finAuto = null;
+  var DN = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  function nombreSonido(r) { return r < 0 ? 'marimba' : ((window.radioNombres && window.radioNombres[r]) || 'radio'); }
+  function textoDias(d) {
+    if (d === '0123456') return 'Todos los días';
+    if (d === '12345') return 'Lunes a viernes';
+    if (d === '06') return 'Fin de semana';
+    var t = []; for (var i = 0; i < d.length; i++) t.push(DN[parseInt(d.charAt(i), 10)]); return t.join(', ');
+  }
+  function minutosHasta(a) {
+    // minutos desde ahora hasta la próxima vez que suena (para mostrar la más cercana)
+    var d = new Date(), ahora = d.getHours() * 60 + d.getMinutes(), p = a.hora.split(':'), m = parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+    for (var k = 0; k < 8; k++) {
+      var dia = (d.getDay() + k) % 7, falta = k * 1440 + m - ahora;
+      if (falta > 0 && a.dias.indexOf(String(dia)) >= 0) return falta;
+    }
+    return 99999;
+  }
   function pintarChip() {
-    var on = conf && conf.activo;
-    $('achip').innerHTML = on ? '&#9200; ' + conf.hora : '&#9200;';
-    $('achip').className = on ? 'on' : '';
+    var prox = null, min = 99999;
+    for (var i = 0; i < alarmas.length; i++) if (alarmas[i].activo) { var f = minutosHasta(alarmas[i]); if (f < min) { min = f; prox = alarmas[i]; } }
+    // sin alarmas activas: solo el ícono del reloj
+    $('achip').innerHTML = prox ? '&#9200; ' + prox.hora : '&#9200;';
+    $('achip').className = prox ? 'on' : '';
     try { if (window.relojUbicar) window.relojUbicar(); } catch (e) {}
   }
-  function bajar() {
-    var c = clave(); if (!c) return;
-    rpc('ver_despertador', { p_clave: c }, function (l) {
-      if (l && l.length) { conf = l[0]; try { localStorage.setItem('despertador', JSON.stringify(conf)); } catch (e) {} pintarChip(); }
-    });
+  function guardarLocal() { try { localStorage.setItem('alarmas', JSON.stringify(alarmas)); } catch (e) {} }
+  function bajar(cb) {
+    var c = clave(); if (!c) { if (cb) cb(); return; }
+    rpc('listar_alarmas', { p_clave: c }, function (l) {
+      if (l) { alarmas = l; guardarLocal(); pintarChip(); if ($('apanel').style.display === 'block' && $('aLista').style.display !== 'none') pintarLista(); }
+      if (cb) cb();
+    }, function () { if (cb) cb(); });
+  }
+  function pintarLista() {
+    var h = '';
+    if (!alarmas.length) h = '<div style="color:#888;font-size:3vh;margin:3vh 0">Todavía no hay alarmas</div>';
+    for (var i = 0; i < alarmas.length; i++) {
+      var a = alarmas[i];
+      h += '<div class="afila' + (a.activo ? '' : ' off') + '" data-i="' + i + '"><div><div class="h">' + a.hora + '</div><div class="d">' + textoDias(a.dias) + ' &middot; ' + nombreSonido(a.radio) + '</div></div>' +
+        '<span class="ab ' + (a.activo ? 'sel' : '') + '" data-t="' + i + '">' + (a.activo ? 'Activada' : 'Apagada') + '</span></div>';
+    }
+    $('aFilas').innerHTML = h;
+    var f = $('aFilas').children;
+    for (var j = 0; j < f.length; j++) {
+      if (!f[j].getAttribute('data-i')) continue;
+      f[j].onclick = function () { abrirEditor(alarmas[parseInt(this.getAttribute('data-i'), 10)]); };
+      var t = f[j].querySelector('[data-t]');
+      if (t) t.onclick = function (e) {
+        cortar(e);
+        var a = alarmas[parseInt(this.getAttribute('data-t'), 10)]; a.activo = !a.activo; guardarLocal(); pintarLista(); pintarChip();
+        rpc('guardar_alarma', { p_clave: clave(), p_id: a.id, p_hora: a.hora, p_activo: a.activo, p_radio: a.radio, p_dias: a.dias });
+      };
+    }
+  }
+  function verLista() { $('aEditar').style.display = 'none'; $('aLista').style.display = 'block'; $('atitulo').innerHTML = '&#9200; Alarmas'; pintarLista(); }
+  function abrirEditor(a) {
+    edit = a ? { id: a.id, hora: a.hora, activo: true, radio: a.radio, dias: a.dias } : { id: null, hora: '07:00', activo: true, radio: 0, dias: '12345' };
+    $('aLista').style.display = 'none'; $('aEditar').style.display = 'block';
+    $('atitulo').innerHTML = a ? '&#9200; Cambiar alarma' : '&#9200; Alarma nueva';
+    $('aBorrar').style.display = a ? 'inline-block' : 'none';
+    $('aestado').innerHTML = ''; pintarPanel(); ponerRuedas();
   }
   // ---- Ruedas de hora y minutos (como el despertador del celular)
   var ITEM = 0, VIS = 5;
@@ -809,7 +868,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
     var v = valorDe(el), destino = v * ITEM;
     if (Math.abs(el.scrollTop - destino) > 1) el.scrollTop = destino;
     marcar(el);
-    edit.hora = pad(valorDe($('rHora'))) + ':' + pad(valorDe($('rMin')));
+    if (edit) edit.hora = pad(valorDe($('rHora'))) + ':' + pad(valorDe($('rMin')));
   }
   function ponerRuedas() {
     armarRueda($('rHora'), 24); armarRueda($('rMin'), 60);
@@ -820,35 +879,42 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   function pintarPanel() {
     $('aTodos').className = 'ab' + (edit.dias === '0123456' ? ' sel' : '');
     $('aSemana').className = 'ab' + (edit.dias === '12345' ? ' sel' : '');
-    $('aActivo').innerHTML = edit.activo ? 'Activado' : 'Desactivado';
-    $('aActivo').style.background = edit.activo ? '#1d5fa8' : '#555';
+    $('aFinde').className = 'ab' + (edit.dias === '06' ? ' sel' : '');
     var h = '', n = window.radioNombres || [];
     for (var i = 0; i < n.length; i++) h += '<span class="ab' + (edit.radio === i ? ' sel' : '') + '" data-r="' + i + '">' + n[i] + '</span>';
-    h += '<span class="ab' + (edit.radio === -1 ? ' sel' : '') + '" data-r="-1">Pitido</span>';
+    h += '<span class="ab' + (edit.radio === -1 ? ' sel' : '') + '" data-r="-1">Solo marimba</span>';
     $('asonidos').innerHTML = h;
     var b = $('asonidos').children;
     for (var j = 0; j < b.length; j++) b[j].onclick = function () { edit.radio = parseInt(this.getAttribute('data-r'), 10); pintarPanel(); };
   }
   $('achip').onclick = function (e) {
     cortar(e);
-    edit = conf ? { hora: conf.hora, activo: conf.activo, radio: conf.radio, dias: conf.dias } : { hora: '07:00', activo: true, radio: 0, dias: '12345' };
-    $('aestado').innerHTML = ''; pintarPanel(); $('apanel').style.display = 'block'; ponerRuedas();
+    $('aestado').innerHTML = ''; $('apanel').style.display = 'block'; verLista(); bajar();
+  };
+  $('aNueva').onclick = function () {
+    if (alarmas.length >= 10) { $('aestado').innerHTML = 'Máximo 10 alarmas.'; return; }
+    abrirEditor(null);
   };
   $('aTodos').onclick = function () { edit.dias = '0123456'; pintarPanel(); };
   $('aSemana').onclick = function () { edit.dias = '12345'; pintarPanel(); };
-  $('aActivo').onclick = function () { edit.activo = !edit.activo; pintarPanel(); };
+  $('aFinde').onclick = function () { edit.dias = '06'; pintarPanel(); };
+  $('aVolver').onclick = function () { $('aestado').innerHTML = ''; verLista(); };
   $('aCerrar').onclick = function () { $('apanel').style.display = 'none'; };
   $('aGuardar').onclick = function () {
-    var c = clave(); $('aestado').innerHTML = 'Guardando...';
+    var c = clave();
     edit.hora = pad(valorDe($('rHora'))) + ':' + pad(valorDe($('rMin')));
-    conf = { hora: edit.hora, activo: edit.activo, radio: edit.radio, dias: edit.dias };
-    try { localStorage.setItem('despertador', JSON.stringify(conf)); } catch (e) {}
-    pintarChip();
-    function listo(t) { $('aestado').innerHTML = t; setTimeout(function () { $('apanel').style.display = 'none'; }, 3000); }
-    if (!c) { listo('Guardado en este iPad.'); return; }
-    rpc('guardar_despertador', { p_clave: c, p_hora: conf.hora, p_activo: conf.activo, p_radio: conf.radio, p_dias: conf.dias },
-      function () { listo(conf.activo ? 'Listo: suena a las ' + conf.hora + ' con ' + nombreSonido(conf.radio) + '. Dejá el reloj abierto.' : 'Despertador apagado.'); },
-      function () { listo('Guardado en este iPad (no se pudo avisar al celular).'); });
+    if (!c) { $('aestado').innerHTML = 'Falta la clave de familia.'; return; }
+    $('aestado').innerHTML = 'Guardando...';
+    var e2 = edit;
+    rpc('guardar_alarma', { p_clave: c, p_id: e2.id, p_hora: e2.hora, p_activo: true, p_radio: e2.radio, p_dias: e2.dias },
+      function () { bajar(function () { verLista(); $('aestado').innerHTML = 'Listo: suena a las ' + e2.hora + ' con ' + nombreSonido(e2.radio) + '. Dejá el reloj abierto.'; }); },
+      function () { $('aestado').innerHTML = 'No se pudo guardar (¿sin internet?).'; });
+  };
+  $('aBorrar').onclick = function () {
+    if (!edit || !edit.id) return;
+    var id = edit.id; $('aestado').innerHTML = 'Borrando...';
+    rpc('borrar_alarma', { p_clave: clave(), p_id: id }, function () { bajar(function () { verLista(); $('aestado').innerHTML = 'Alarma borrada.'; }); },
+      function () { $('aestado').innerHTML = 'No se pudo borrar.'; });
   };
 
   function pararPitidos() { if (pitidos) { clearInterval(pitidos); pitidos = null; } }
@@ -857,20 +923,20 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   // suena la marimba enseguida y se calla cuando la radio empieza a sonar
   function campana() { try { if (window.relojMarimba) window.relojMarimba(); else beep(); } catch (e) {} }
   function pitar() { pararPitidos(); campana(); pitidos = setInterval(campana, 2500); }
-  function sonar(info) {
-    sonando = true;
+  function sonar(a, info) {
+    conf = a; sonando = true;
     try { if (window.cerrarFotos) window.cerrarFotos(); } catch (e) {}
     $('apanel').style.display = 'none';
-    $('alHora').innerHTML = conf.hora;
+    $('alHora').innerHTML = a.hora;
     $('alInfo').innerHTML = info || '';
     $('alarma').style.display = 'block';
     pitar();
-    if (conf.radio >= 0 && window.radioTocar) {
-      window.radioTocar(conf.radio);
-      $('alInfo').innerHTML = 'Conectando ' + nombreSonido(conf.radio) + '...';
+    if (a.radio >= 0 && window.radioTocar) {
+      window.radioTocar(a.radio);
+      $('alInfo').innerHTML = 'Conectando ' + nombreSonido(a.radio) + '...';
       clearInterval(chequeoRadio);
       chequeoRadio = setInterval(function () {
-        if (sonando && window.radioSonando && window.radioSonando()) { pararPitidos(); $('alInfo').innerHTML = '&#128251; ' + nombreSonido(conf.radio); clearInterval(chequeoRadio); }
+        if (sonando && window.radioSonando && window.radioSonando()) { pararPitidos(); $('alInfo').innerHTML = '&#128251; ' + nombreSonido(a.radio); clearInterval(chequeoRadio); }
       }, 1000);
       setTimeout(function () { if (sonando && pitidos) { $('alInfo').innerHTML = 'La radio no conectó'; clearInterval(chequeoRadio); } }, 90000);
     }
@@ -880,21 +946,24 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
     sonando = false; clearInterval(chequeoRadio); clearTimeout(finAuto); pararPitidos();
     $('alarma').style.display = 'none';
     try { if (conf && conf.radio >= 0 && window.radioApagar) window.radioApagar(); } catch (e) {}
+    pintarChip();
   }
   $('alApagar').onclick = function (e) { cortar(e); posponerHasta = 0; apagar(); };
   $('alPosponer').onclick = function (e) { cortar(e); apagar(); posponerHasta = new Date().getTime() + 5 * 60000; };
   function revisar() {
     if (sonando) return;
     var d = new Date(), hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
-    if (posponerHasta && d.getTime() >= posponerHasta) { posponerHasta = 0; if (conf) sonar('5 minutos más'); return; }
-    if (!conf || !conf.activo) return;
-    var marca = d.toDateString() + ' ' + hm;
-    if (hm === conf.hora && conf.dias.indexOf(String(d.getDay())) >= 0 && disparado !== marca) { disparado = marca; sonar(''); }
+    if (posponerHasta && d.getTime() >= posponerHasta) { posponerHasta = 0; if (conf) sonar(conf, '5 minutos más'); return; }
+    for (var i = 0; i < alarmas.length; i++) {
+      var a = alarmas[i], marca = d.toDateString() + ' ' + hm + ' ' + a.id;
+      if (a.activo && hm === a.hora && a.dias.indexOf(String(d.getDay())) >= 0 && !disparado[marca]) { disparado[marca] = 1; sonar(a, ''); return; }
+    }
   }
-  window.despertadorProbar = function () { if (conf) sonar('Prueba'); };
+  window.despertadorProbar = function () { if (alarmas.length) sonar(alarmas[0], 'Prueba'); };
   pintarChip(); bajar();
   setInterval(bajar, 30000);
   setInterval(revisar, 5000);
+  setInterval(pintarChip, 60000);
 
   // ---------- Mensaje grande ----------
   var mostrado = null, repetir = null;
