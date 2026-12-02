@@ -995,5 +995,34 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { bajar(); buscarMensaje(); } });
 })();
 </script>
+<script>
+// Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
+// Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
+var VERSION_RELOJ = 'v-20261201-2';
+(function () {
+  function ocupado() {
+    try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
+    var ids = ['alarma', 'mensaje', 'apanel', 'tpanel', 'rpanel', 'fotos'];
+    for (var i = 0; i < ids.length; i++) { var el = document.getElementById(ids[i]); if (el && el.style.display === 'block') return true; }
+    return false;
+  }
+  function revisar() {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'reloj-clima.html?nocache=' + new Date().getTime(), true);
+    x.timeout = 20000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || x.status !== 200) return;
+      var m = /VERSION_RELOJ = '([^']+)'/.exec(x.responseText);
+      if (!m || m[1] === VERSION_RELOJ) return;
+      if (ocupado()) { setTimeout(revisar, 60000); return; }
+      var k = ''; try { k = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
+      location.replace('reloj-clima.html?' + (k ? 'k=' + encodeURIComponent(k) + '&' : '') + 'v=' + new Date().getTime());
+    };
+    x.send();
+  }
+  setTimeout(revisar, 30000);
+  setInterval(revisar, 5 * 60000);
+})();
+</script>
 </body>
 </html>
