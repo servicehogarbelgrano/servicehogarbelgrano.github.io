@@ -350,7 +350,28 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       o.start(0); o.stop(ctx.currentTime + 0.35);
     } catch (e) {}
   }
-  window.relojUnlock = unlock; window.relojBeep = beep;
+  // Marimba (sonido del mensaje grande): 4 notas de madera suaves
+  function marimba() {
+    try {
+      if (!ctx) return;
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      var t = ctx.currentTime + 0.05, F = [523.25, 659.25, 783.99, 659.25];
+      for (var k = 0; k < F.length; k++) {
+        nota(F[k], t + k * 0.18, 0.45, 0.4, 0.003);
+        nota(F[k] * 4, t + k * 0.18, 0.08, 0.12, 0.002);
+      }
+    } catch (e) {}
+  }
+  function nota(f, t0, dur, vol, ataque) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + ataque);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  window.relojUnlock = unlock; window.relojBeep = beep; window.relojMarimba = marimba;
   function fmt(ms) {
     var t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
     return (h > 0 ? h + ':' + pad(m) : pad(m)) + ':' + pad(sec);
@@ -869,7 +890,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 
   // ---------- Mensaje grande ----------
   var mostrado = null, repetir = null;
-  function tresPitidos() { var n = 0; beep(); var t = setInterval(function () { n++; beep(); if (n >= 2) clearInterval(t); }, 700); }
+  function tresPitidos() { try { if (window.relojMarimba) window.relojMarimba(); else beep(); } catch (e) {} }
   function buscarMensaje() {
     var c = clave(); if (!c || mostrado) return;
     rpc('mensaje_actual', { p_clave: c }, function (l) {
