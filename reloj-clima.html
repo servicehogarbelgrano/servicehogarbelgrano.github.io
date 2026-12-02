@@ -737,7 +737,10 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   // Para el despertador: la radio se puede prender sin tocar la pantalla
   window.radioTocar = function (i) { if (i >= 0 && i < RADIOS.length) tocar(i); };
   window.radioApagar = function () { $('rstop').onclick(); };
-  window.radioSonando = function () { return actual >= 0 && !audio.paused; };
+  // "sonando" de verdad: el tiempo de la radio avanza (en el iPad, paused=false no alcanza: puede estar bloqueada)
+  var tPrevio = -1, avanza = false;
+  setInterval(function () { var t = audio.currentTime || 0; avanza = actual >= 0 && !audio.paused && t > 0.5 && t !== tPrevio; tPrevio = t; }, 1000);
+  window.radioSonando = function () { return avanza; };
   window.radioNombres = []; for (var rn = 0; rn < RADIOS.length; rn++) window.radioNombres.push(RADIOS[rn].n);
   // El iPad solo deja sonar audio si antes hubo un toque: con el primer toque se habilita en silencio
   var habilitado = false;
@@ -935,10 +938,18 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       window.radioTocar(a.radio);
       $('alInfo').innerHTML = 'Conectando ' + nombreSonido(a.radio) + '...';
       clearInterval(chequeoRadio);
+      // la marimba sigue hasta que la radio suene de verdad 3 segundos seguidos; si la radio se corta, vuelve la marimba
+      var seguidos = 0, sinRadio = 0, inicio = new Date().getTime();
       chequeoRadio = setInterval(function () {
-        if (sonando && window.radioSonando && window.radioSonando()) { pararPitidos(); $('alInfo').innerHTML = '&#128251; ' + nombreSonido(a.radio); clearInterval(chequeoRadio); }
+        if (!sonando) { clearInterval(chequeoRadio); return; }
+        var ok = window.radioSonando && window.radioSonando();
+        if (ok) { seguidos++; sinRadio = 0; if (seguidos >= 3 && pitidos) { pararPitidos(); $('alInfo').innerHTML = '&#128251; ' + nombreSonido(a.radio); } }
+        else {
+          seguidos = 0; sinRadio++;
+          if (!pitidos && sinRadio >= 4) { pitar(); $('alInfo').innerHTML = 'Se cortó la radio'; }
+          if (pitidos && new Date().getTime() - inicio > 90000) $('alInfo').innerHTML = 'La radio no conectó';
+        }
       }, 1000);
-      setTimeout(function () { if (sonando && pitidos) { $('alInfo').innerHTML = 'La radio no conectó'; clearInterval(chequeoRadio); } }, 90000);
     }
     clearTimeout(finAuto); finAuto = setTimeout(apagar, 30 * 60000);   // se apaga sola a la media hora
   }
@@ -998,7 +1009,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-2';
+var VERSION_RELOJ = 'v-20261201-3';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
