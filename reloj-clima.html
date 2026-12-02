@@ -685,12 +685,22 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       try { audio.pause(); } catch (e) {}
       return;
     }
+    var listo = false, mio = ++intento, t0 = new Date().getTime(), diag = [];
+    // diagnóstico chiquito debajo del estado: qué va pasando con el audio en este intento
+    function anotar(ev) {
+      if (mio !== intento || listo) return;
+      diag.push(ev + ' ' + Math.round((new Date().getTime() - t0) / 100) / 10 + 's');
+      if (diag.length > 6) diag.shift();
+      estado('Conectando ' + RADIOS[i].n + '... (' + (n + 1) + ')<br><small style="color:#777">' + diag.join(' · ') + '</small>');
+      window.ultimoDiagRadio = (n + 1) + ': ' + diag.join(' · ');
+    }
     estado('Conectando ' + RADIOS[i].n + '... (' + (n + 1) + ')');
-    var listo = false, mio = ++intento;
+    var evs = ['loadstart', 'loadedmetadata', 'canplay', 'waiting', 'stalled', 'suspend', 'abort', 'emptied'];
+    for (var q = 0; q < evs.length; q++) (function (ev) { audio['on' + ev] = function () { anotar(ev); }; })(evs[q]);
     function fallo() {
       if (listo || i !== actual || mio !== intento) return; listo = true;
       var er = audio.error ? ' error ' + audio.error.code : '';
-      try { window.ultimoErrorRadio = (n + 1) + er + ' red ' + audio.networkState + ' listo ' + audio.readyState; } catch (e) {}
+      try { window.ultimoErrorRadio = (window.ultimoDiagRadio || '') + ' | ' + (n + 1) + er + ' red ' + audio.networkState + ' listo ' + audio.readyState; } catch (e) {}
       probar(i, urls, n + 1);
     }
     audio.onplaying = function () {
@@ -702,7 +712,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
     // si en 15 segundos no empezó a sonar, probar la siguiente (antes se quedaba en "Conectando")
     setTimeout(function () { if (!listo && i === actual) fallo(); }, 20000);
     audio.src = urls[n];
-    try { var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
+    try { var p = audio.play(); if (p && p['catch']) p['catch'](function (e) { anotar('play-' + (e && e.name ? e.name : 'error')); }); } catch (e) { anotar('play-excepcion'); }
   }
   function tocar(i) {
     actual = i; buscado = false; pintar();
@@ -1012,7 +1022,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-4';
+var VERSION_RELOJ = 'v-20261201-5';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
