@@ -98,6 +98,20 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 #restado{color:#aaa;font-size:3.6vw;min-height:1.3em;margin:1vh 0 2vh}
 @media (orientation:landscape){#restado{font-size:3.4vh}}
 body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
+#achip{position:fixed;top:1.5vh;left:45vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
+@media (orientation:landscape){#achip{font-size:3.4vh;padding:1vh 2vw}}
+#achip.on{background:#6a4a00;border-color:#d9a400}
+#apanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.96);z-index:10;text-align:center;padding:3vh 4vw;box-sizing:border-box;overflow:auto}
+#ahora{font-size:16vh;font-weight:200;line-height:1.1}
+.ab{display:inline-block;margin:.8vh .8vw;padding:1.8vh 3vw;border-radius:14px;background:#2a2a2a;color:#fff;font-size:3.4vh;cursor:pointer}
+.ab.sel{background:#1d5fa8}
+#alarma,#mensaje{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:12;text-align:center;padding:8vh 5vw;box-sizing:border-box;cursor:pointer}
+#alarma{background:#3a2600}
+#alarma .t{font-size:22vh;font-weight:200;line-height:1}
+#mensaje{background:#0b2a4a;z-index:13}
+#mtexto{font-size:9vh;line-height:1.15;margin-top:14vh;word-wrap:break-word}
+#mhint{color:#9bb8d6;font-size:3vh;margin-top:6vh}
+body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
 #err{color:#f88;text-align:center;font-size:3vw;margin-top:1vh;min-height:1em}
 @media (orientation:landscape){#err{font-size:3vh}}
 </style>
@@ -137,6 +151,26 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
   <span class="rb" id="rcerrar" style="background:#333">Cerrar</span>
 </div>
 <audio id="raudio" preload="none"></audio>
+<div id="achip">&#9200;</div>
+<div id="apanel">
+  <div style="font-size:5vh">&#9200; Despertador</div>
+  <div id="ahora">07:00</div>
+  <div><span class="ab" data-d="-60">&minus; 1 h</span><span class="ab" data-d="60">+ 1 h</span><span class="ab" data-d="-5">&minus; 5 min</span><span class="ab" data-d="5">+ 5 min</span></div>
+  <div style="margin-top:1.5vh"><span class="ab" id="aTodos">Todos los días</span><span class="ab" id="aSemana">Lunes a viernes</span></div>
+  <div style="margin-top:1.5vh;color:#aaa;font-size:3vh">Suena con:</div>
+  <div id="asonidos"></div>
+  <div style="margin-top:2vh"><span class="ab" id="aActivo">Activado</span><span class="ab" id="aGuardar" style="background:#0a6">Guardar</span><span class="ab" id="aCerrar">Cerrar</span></div>
+  <div id="aestado" style="color:#aaa;font-size:3vh;margin-top:1.5vh;min-height:1.2em"></div>
+</div>
+<div id="alarma">
+  <div style="font-size:5vh">&#9200; Despertador</div>
+  <div class="t" id="alHora">07:00</div>
+  <div id="alInfo" style="color:#ddd;font-size:3.4vh;margin:2vh 0 4vh"></div>
+  <span class="ab" id="alPosponer" style="font-size:5vh;padding:3vh 5vw">5 min más</span>
+  <span class="ab" id="alApagar" style="font-size:5vh;padding:3vh 5vw;background:#c33">Apagar</span>
+</div>
+<div id="mensaje"><div id="mtexto"></div><div id="mhint">Tocá la pantalla para cerrar</div></div>
+
 <div id="fchip">&#128444; Fotos</div>
 <div id="fotos"></div>
 <div id="tchip">&#9201; Temporizador</div>
@@ -310,6 +344,7 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
       o.start(0); o.stop(ctx.currentTime + 0.35);
     } catch (e) {}
   }
+  window.relojUnlock = unlock; window.relojBeep = beep;
   function fmt(ms) {
     var t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
     return (h > 0 ? h + ':' + pad(m) : pad(m)) + ':' + pad(sec);
@@ -561,10 +596,11 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
   function oficial(i) { return STW + RADIOS[i].s; }
   // El iPad (Safari) reproduce mejor el formato HLS de Apple que el MP3 continuo
   var hls = false; try { hls = !!audio.canPlayType && audio.canPlayType('application/vnd.apple.mpegurl') !== ''; } catch (e) {}
-  // En el iPad la que conectó fue la AAC directa (.aac): va primera, después HLS y MP3
+  // Pruebas en el iPad 4: Mitre y La 100 conectaron con el MP3 https, Metro con todos.
+  // El http lo bloquea el iPad. Orden: MP3 https, AAC directo, HLS; 20 s cada uno (el iPad es lento)
   function opciones(i) {
-    var l = [STW + RADIOS[i].h.replace('.m3u8', '.aac'), oficial(i), oficial(i).replace('https:', 'http:')];
-    if (hls) l.splice(1, 0, STW + RADIOS[i].h);
+    var l = [oficial(i), STW + RADIOS[i].h.replace('.m3u8', '.aac')];
+    if (hls) l.push(STW + RADIOS[i].h);
     return l;
   }
   var buscado = false;
@@ -622,7 +658,7 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
     };
     audio.onerror = fallo;
     // si en 15 segundos no empezó a sonar, probar la siguiente (antes se quedaba en "Conectando")
-    setTimeout(function () { if (!listo && i === actual) fallo(); }, 12000);
+    setTimeout(function () { if (!listo && i === actual) fallo(); }, 20000);
     audio.src = urls[n];
     try { var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {}
   }
@@ -654,10 +690,170 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
   function ubicar() {
     var f = document.getElementById('fchip');
     if (f) $('rchip').style.left = (f.offsetLeft + f.offsetWidth + 10) + 'px';
+    var r = $('rchip'), a = document.getElementById('achip');
+    if (a) a.style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px';
   }
+  window.relojUbicar = ubicar;
+  // Para el despertador: la radio se puede prender sin tocar la pantalla
+  window.radioTocar = function (i) { if (i >= 0 && i < RADIOS.length) tocar(i); };
+  window.radioApagar = function () { $('rstop').onclick(); };
+  window.radioSonando = function () { return actual >= 0 && !audio.paused; };
+  window.radioNombres = []; for (var rn = 0; rn < RADIOS.length; rn++) window.radioNombres.push(RADIOS[rn].n);
+  // El iPad solo deja sonar audio si antes hubo un toque: con el primer toque se habilita en silencio
+  var habilitado = false;
+  document.addEventListener('touchstart', function () {
+    if (habilitado) return; habilitado = true;
+    try { if (window.relojUnlock) window.relojUnlock(); } catch (e) {}
+    if (actual < 0) { try { audio.src = SILENCIO; var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {} }
+  }, true);
   ubicar(); setTimeout(ubicar, 500);
   window.addEventListener('resize', ubicar); window.addEventListener('orientationchange', function () { setTimeout(ubicar, 300); });
   pintar();
+})();
+</script>
+<script>
+// Despertador con radio y mensaje grande desde el celular (Supabase: ver_despertador, mensaje_actual)
+(function () {
+  var URL_SB = 'https://nizfiopjozvncfsmajnf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pemZpb3Bqb3p2bmNmc21ham5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwODIzMjcsImV4cCI6MjExMTY1ODMyN30.7sF3ep9WoZzTHL5ZRihdZYSaBeXe_t8mmmhK8xvm0ac';
+  var $ = function (id) { return document.getElementById(id); };
+  function clave() { try { return localStorage.getItem('clave-fotos') || ''; } catch (e) { return ''; } }
+  function rpc(fn, args, ok, mal) {
+    var x = new XMLHttpRequest();
+    x.open('POST', URL_SB + '/rest/v1/rpc/' + fn, true);
+    x.setRequestHeader('apikey', ANON); x.setRequestHeader('Authorization', 'Bearer ' + ANON);
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 10000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if (x.status >= 200 && x.status < 300) { var d = null; try { d = x.responseText ? JSON.parse(x.responseText) : null; } catch (e) {} if (ok) ok(d); }
+      else if (mal) mal(x.status, x.responseText);
+    };
+    x.send(JSON.stringify(args));
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function cortar(e) { if (e && e.stopPropagation) e.stopPropagation(); }
+
+  // ---------- Despertador ----------
+  var conf = null; try { conf = JSON.parse(localStorage.getItem('despertador') || 'null'); } catch (e) {}
+  var edit = null, disparado = '', posponerHasta = 0, sonando = false, pitidos = null, chequeoRadio = null, finAuto = null;
+  function nombreSonido(r) { return r < 0 ? 'pitido' : ((window.radioNombres && window.radioNombres[r]) || 'radio'); }
+  function pintarChip() {
+    var on = conf && conf.activo;
+    $('achip').innerHTML = on ? '&#9200; ' + conf.hora : '&#9200;';
+    $('achip').className = on ? 'on' : '';
+    try { if (window.relojUbicar) window.relojUbicar(); } catch (e) {}
+  }
+  function bajar() {
+    var c = clave(); if (!c) return;
+    rpc('ver_despertador', { p_clave: c }, function (l) {
+      if (l && l.length) { conf = l[0]; try { localStorage.setItem('despertador', JSON.stringify(conf)); } catch (e) {} pintarChip(); }
+    });
+  }
+  function pintarPanel() {
+    $('ahora').innerHTML = edit.hora;
+    $('aTodos').className = 'ab' + (edit.dias === '0123456' ? ' sel' : '');
+    $('aSemana').className = 'ab' + (edit.dias === '12345' ? ' sel' : '');
+    $('aActivo').innerHTML = edit.activo ? 'Activado' : 'Desactivado';
+    $('aActivo').style.background = edit.activo ? '#1d5fa8' : '#555';
+    var h = '', n = window.radioNombres || [];
+    for (var i = 0; i < n.length; i++) h += '<span class="ab' + (edit.radio === i ? ' sel' : '') + '" data-r="' + i + '">' + n[i] + '</span>';
+    h += '<span class="ab' + (edit.radio === -1 ? ' sel' : '') + '" data-r="-1">Pitido</span>';
+    $('asonidos').innerHTML = h;
+    var b = $('asonidos').children;
+    for (var j = 0; j < b.length; j++) b[j].onclick = function () { edit.radio = parseInt(this.getAttribute('data-r'), 10); pintarPanel(); };
+  }
+  $('achip').onclick = function (e) {
+    cortar(e);
+    edit = conf ? { hora: conf.hora, activo: conf.activo, radio: conf.radio, dias: conf.dias } : { hora: '07:00', activo: true, radio: 0, dias: '12345' };
+    $('aestado').innerHTML = ''; pintarPanel(); $('apanel').style.display = 'block';
+  };
+  var ajustes = document.querySelectorAll('#apanel .ab[data-d]');
+  for (var q = 0; q < ajustes.length; q++) ajustes[q].onclick = function () {
+    var p = edit.hora.split(':'), m = parseInt(p[0], 10) * 60 + parseInt(p[1], 10) + parseInt(this.getAttribute('data-d'), 10);
+    m = (m + 1440) % 1440; edit.hora = pad(Math.floor(m / 60)) + ':' + pad(m % 60); pintarPanel();
+  };
+  $('aTodos').onclick = function () { edit.dias = '0123456'; pintarPanel(); };
+  $('aSemana').onclick = function () { edit.dias = '12345'; pintarPanel(); };
+  $('aActivo').onclick = function () { edit.activo = !edit.activo; pintarPanel(); };
+  $('aCerrar').onclick = function () { $('apanel').style.display = 'none'; };
+  $('aGuardar').onclick = function () {
+    var c = clave(); $('aestado').innerHTML = 'Guardando...';
+    conf = { hora: edit.hora, activo: edit.activo, radio: edit.radio, dias: edit.dias };
+    try { localStorage.setItem('despertador', JSON.stringify(conf)); } catch (e) {}
+    pintarChip();
+    function listo(t) { $('aestado').innerHTML = t; setTimeout(function () { $('apanel').style.display = 'none'; }, 3000); }
+    if (!c) { listo('Guardado en este iPad.'); return; }
+    rpc('guardar_despertador', { p_clave: c, p_hora: conf.hora, p_activo: conf.activo, p_radio: conf.radio, p_dias: conf.dias },
+      function () { listo(conf.activo ? 'Listo: suena a las ' + conf.hora + ' con ' + nombreSonido(conf.radio) + '. Dejá el reloj abierto.' : 'Despertador apagado.'); },
+      function () { listo('Guardado en este iPad (no se pudo avisar al celular).'); });
+  };
+
+  function pararPitidos() { if (pitidos) { clearInterval(pitidos); pitidos = null; } }
+  function beep() { try { if (window.relojBeep) window.relojBeep(); } catch (e) {} }
+  function pitar() { pararPitidos(); beep(); pitidos = setInterval(beep, 1200); }
+  function sonar(info) {
+    sonando = true;
+    try { if (window.cerrarFotos) window.cerrarFotos(); } catch (e) {}
+    $('apanel').style.display = 'none';
+    $('alHora').innerHTML = conf.hora;
+    $('alInfo').innerHTML = info || '';
+    $('alarma').style.display = 'block';
+    if (conf.radio >= 0 && window.radioTocar) {
+      window.radioTocar(conf.radio);
+      clearTimeout(chequeoRadio);
+      // si en 30 segundos la radio no arrancó, suena el pitido
+      chequeoRadio = setTimeout(function () {
+        if (sonando && !(window.radioSonando && window.radioSonando())) { $('alInfo').innerHTML = 'La radio no conectó: suena el pitido'; pitar(); }
+      }, 30000);
+    } else pitar();
+    clearTimeout(finAuto); finAuto = setTimeout(apagar, 30 * 60000);   // se apaga sola a la media hora
+  }
+  function apagar() {
+    sonando = false; clearTimeout(chequeoRadio); clearTimeout(finAuto); pararPitidos();
+    $('alarma').style.display = 'none';
+    try { if (conf && conf.radio >= 0 && window.radioApagar) window.radioApagar(); } catch (e) {}
+  }
+  $('alApagar').onclick = function (e) { cortar(e); posponerHasta = 0; apagar(); };
+  $('alPosponer').onclick = function (e) { cortar(e); apagar(); posponerHasta = new Date().getTime() + 5 * 60000; };
+  function revisar() {
+    if (sonando) return;
+    var d = new Date(), hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (posponerHasta && d.getTime() >= posponerHasta) { posponerHasta = 0; if (conf) sonar('5 minutos más'); return; }
+    if (!conf || !conf.activo) return;
+    var marca = d.toDateString() + ' ' + hm;
+    if (hm === conf.hora && conf.dias.indexOf(String(d.getDay())) >= 0 && disparado !== marca) { disparado = marca; sonar(''); }
+  }
+  window.despertadorProbar = function () { if (conf) sonar('Prueba'); };
+  pintarChip(); bajar();
+  setInterval(bajar, 30000);
+  setInterval(revisar, 5000);
+
+  // ---------- Mensaje grande ----------
+  var mostrado = null;
+  function buscarMensaje() {
+    var c = clave(); if (!c || mostrado) return;
+    rpc('mensaje_actual', { p_clave: c }, function (l) {
+      if (!l || !l.length || mostrado) return;
+      mostrado = l[0];
+      $('mtexto').innerHTML = '';
+      $('mtexto').appendChild(document.createTextNode(mostrado.texto));
+      try { if (window.cerrarFotos) window.cerrarFotos(); } catch (e) {}
+      $('mensaje').style.display = 'block';
+      var n = 0; beep();
+      var t = setInterval(function () { n++; beep(); if (n >= 2) clearInterval(t); }, 700);
+    });
+  }
+  function cerrarMensaje(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!mostrado) return;
+    var m = mostrado; $('mensaje').style.display = 'none';
+    rpc('marcar_visto', { p_clave: clave(), p_id: m.id }, function () { mostrado = null; }, function () { mostrado = null; });
+  }
+  $('mensaje').addEventListener('touchend', cerrarMensaje, false);
+  $('mensaje').addEventListener('click', cerrarMensaje, false);
+  buscarMensaje(); setInterval(buscarMensaje, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { bajar(); buscarMensaje(); } });
 })();
 </script>
 </body>

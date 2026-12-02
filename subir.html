@@ -52,6 +52,27 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
   <p id="total"></p>
   <div id="grilla"></div>
   <hr>
+  <h1>💬 Mensaje grande en el iPad</h1>
+  <p>Aparece en grande en toda la pantalla del iPad, con un pitido, hasta que alguien lo toca.</p>
+  <input type="text" id="msgTexto" maxlength="120" placeholder="Ej: Ya salgo para casa">
+  <button class="btn" id="msgMandar" style="background:#1d5fa8">Mandar mensaje</button>
+  <div id="msgEstado"></div>
+  <div id="msgLista"></div>
+  <hr>
+  <h1>⏰ Despertador del iPad</h1>
+  <p>Suena con la radio que elijas (si no conecta, suena un pitido). El reloj tiene que quedar abierto en el iPad.</p>
+  <div style="display:flex;gap:8px;align-items:center">
+    <input type="time" id="despHora" value="07:00" style="flex:1;padding:12px;border-radius:12px;border:1px solid #444;background:#1c1c1c;color:#fff;font-size:20px">
+    <select id="despActivo" style="flex:1;margin-top:0"><option value="1">Activado</option><option value="0">Apagado</option></select>
+  </div>
+  <select id="despDias"><option value="12345">Lunes a viernes</option><option value="0123456">Todos los días</option></select>
+  <select id="despRadio">
+    <option value="0">Aspen 102.3</option><option value="1">La 100</option><option value="2">Radio Mitre</option>
+    <option value="3">Rock &amp; Pop</option><option value="4">Metro 95.1</option><option value="-1">Pitido</option>
+  </select>
+  <button class="btn" id="despGuardar" style="background:#a86b00">Guardar despertador</button>
+  <div id="despEstado"></div>
+  <hr>
   <h1>📌 Recordatorios para el iPad</h1>
   <p>Lo que escribas aparece debajo de la fecha en el reloj del iPad.</p>
   <input type="text" id="recTexto" maxlength="200" placeholder="Ej: Sacar la basura">
@@ -145,7 +166,7 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
     var c = $('clave').value.trim().toLowerCase();
     if (!c) return;
     clave = c; localStorage.setItem('clave-fotos', c);
-    mostrar('subir'); refrescar(); cargarRec(); cargarCum();
+    mostrar('subir'); refrescar(); cargarRec(); cargarCum(); cargarMsg(); cargarDesp();
   };
   $('salir').onclick = function () { localStorage.removeItem('clave-fotos'); clave = ''; $('clave').value = ''; mostrar('clave'); };
 
@@ -345,6 +366,45 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
       });
   };
 
+  // ---------- Mensaje grande ----------
+  function horaCorta(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function cargarMsg() {
+    rpc('mensajes_recientes', { p_clave: clave }).then(function (lista) {
+      var c = $('msgLista'); c.innerHTML = '';
+      (lista || []).slice(0, 3).forEach(function (m) {
+        var d = document.createElement('div'); d.className = 'rec';
+        var sp = document.createElement('span'); sp.textContent = m.texto;
+        var sm = document.createElement('small'); sm.textContent = horaCorta(m.creado) + (m.visto ? ' · visto ' + horaCorta(m.visto) + ' ✓' : ' · todavía sin ver');
+        sp.appendChild(sm); d.appendChild(sp); c.appendChild(d);
+      });
+    }).catch(function () {});
+  }
+  $('msgMandar').onclick = function () {
+    var t = $('msgTexto').value.trim(); if (!t) return;
+    var est = $('msgEstado'); est.className = ''; est.textContent = 'Mandando...';
+    rpc('enviar_mensaje', { p_clave: clave, p_texto: t })
+      .then(function () { $('msgTexto').value = ''; est.className = 'ok'; est.textContent = 'Listo, aparece en el iPad en unos segundos.'; cargarMsg(); })
+      .catch(function (e) { est.className = 'mal'; est.textContent = e.message === 'clave' ? 'La clave no es correcta.' : 'No se pudo mandar (' + e.message + ').'; });
+  };
+
+  // ---------- Despertador ----------
+  function cargarDesp() {
+    rpc('ver_despertador', { p_clave: clave }).then(function (l) {
+      if (!l || !l.length) return;
+      var d = l[0];
+      $('despHora').value = d.hora; $('despActivo').value = d.activo ? '1' : '0';
+      $('despDias').value = d.dias === '0123456' ? '0123456' : '12345'; $('despRadio').value = String(d.radio);
+      $('despEstado').className = ''; $('despEstado').textContent = d.activo ? 'Ahora: suena a las ' + d.hora + '.' : 'Ahora: apagado.';
+    }).catch(function () {});
+  }
+  $('despGuardar').onclick = function () {
+    var est = $('despEstado'); est.className = ''; est.textContent = 'Guardando...';
+    var h = $('despHora').value || '07:00', act = $('despActivo').value === '1';
+    rpc('guardar_despertador', { p_clave: clave, p_hora: h.slice(0, 5), p_activo: act, p_radio: parseInt($('despRadio').value, 10), p_dias: $('despDias').value })
+      .then(function () { est.className = 'ok'; est.textContent = act ? 'Listo, suena a las ' + h.slice(0, 5) + '. El iPad se entera en menos de un minuto.' : 'Despertador apagado.'; })
+      .catch(function (e) { est.className = 'mal'; est.textContent = e.message === 'clave' ? 'La clave no es correcta.' : 'No se pudo guardar (' + e.message + ').'; });
+  };
+
   // ---------- Cumpleaños ----------
   var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   (function () { var d = $('cumDia'), h = ''; for (var i = 1; i <= 31; i++) h += '<option value="' + i + '">' + i + '</option>'; d.innerHTML = h; })();
@@ -375,7 +435,8 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
       });
   };
 
-  if (clave) { mostrar('subir'); refrescar(); cargarRec(); cargarCum(); } else mostrar('clave');
+  if (clave) { mostrar('subir'); refrescar(); cargarRec(); cargarCum(); cargarMsg(); cargarDesp(); } else mostrar('clave');
+  setInterval(function () { if (clave) cargarMsg(); }, 15000);
 })();
 </script>
 </body>
