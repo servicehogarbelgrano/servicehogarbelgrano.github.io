@@ -99,6 +99,9 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 @media (orientation:landscape){#restado{font-size:3.4vh}}
 body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
 @media (orientation:portrait){#wrap{padding-top:9vh}}
+#nchip{display:none;position:fixed;bottom:2vh;left:2vw;background:#222;color:#fff;border-radius:30px;padding:1vh 2.5vw;font-size:3vh;z-index:6;border:1px solid #444;cursor:pointer}
+#kbox{display:none;position:fixed;left:10vw;right:10vw;bottom:3vh;background:#5a1d1d;color:#fff;border-radius:16px;padding:2vh 3vw;text-align:center;font-size:3vh;z-index:14}
+#kbox input{font-size:3.4vh;padding:1.2vh;border-radius:10px;border:1px solid #888;background:#111;color:#fff;width:40vw;text-align:center}
 #achip{position:fixed;top:1.5vh;left:45vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
 @media (orientation:landscape){#achip{font-size:3.4vh;padding:1vh 2vw}}
 #achip.on{background:#6a4a00;border-color:#d9a400}
@@ -163,6 +166,8 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 </div>
 <audio id="raudio" preload="none"></audio>
 <div id="achip">&#9200;</div>
+<div id="nchip"></div>
+<div id="kbox"><div style="margin-bottom:1vh">Falta la clave de familia (no se ven fotos, alarmas ni cumpleaños)</div><input type="text" id="kinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="clave"><span class="ab" id="kok" style="background:#0a6">Guardar</span></div>
 <div id="apanel">
   <div style="font-size:5vh" id="atitulo">&#9200; Alarmas</div>
   <div id="aLista">
@@ -448,7 +453,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   var caja = document.getElementById('fotos'), espera = null;
   // Clave de las fotos: ?k=clave en el link del reloj (la app de inicio no comparte datos con Safari)
   var mk = /[?&#]k=([^&#]+)/.exec(location.href);
-  if (mk) { try { localStorage.setItem('clave-fotos', decodeURIComponent(mk[1])); } catch (e) {} }
+  if (mk) { try { localStorage.setItem('clave-fotos', decodeURIComponent(mk[1]).replace(/\s/g, '').toLowerCase()); } catch (e) {} }
   function abrir() {
     if (caja.style.display === 'block') return;
     caja.innerHTML = '<iframe src="visor.html"></iframe>';
@@ -755,11 +760,22 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   $('rpanel').addEventListener('touchstart', function () { programarCierre(10); }, true);
   $('rchip').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); $('rpanel').style.display = 'block'; programarCierre(10); };
   // Modo noche: de 23 a 7 h todo en rojo oscuro, sin fotos
+  function nocheDe(d) { var x = new Date(d.getTime() - 7 * 3600000); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); }
   function noche() {
-    var h = new Date().getHours(), n = (h >= 23 || h < 7);
+    var d = new Date(), h = d.getHours(), es = (h >= 23 || h < 7), sacada = false;
+    try { sacada = localStorage.getItem('nocheSacada') === nocheDe(d); } catch (e) {}
+    var n = es && !sacada;
     document.body.className = n ? 'noche' : '';
     window.modoNoche = n;
+    $('nchip').style.display = es ? 'block' : 'none';
+    $('nchip').innerHTML = n ? '&#9728; Sacar modo noche' : '&#127769; Modo noche';
   }
+  $('nchip').onclick = function (e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    var d = new Date();
+    try { if (window.modoNoche) localStorage.setItem('nocheSacada', nocheDe(d)); else localStorage.removeItem('nocheSacada'); } catch (er) {}
+    noche();
+  };
   noche(); setInterval(noche, 60000);
   function ubicar() {
     var f = document.getElementById('fchip');
@@ -946,7 +962,10 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
     var e2 = edit;
     rpc('guardar_alarma', { p_clave: c, p_id: e2.id, p_hora: e2.hora, p_activo: true, p_radio: e2.radio, p_dias: e2.dias },
       function () { bajar(function () { verLista(); $('aestado').innerHTML = 'Listo: suena a las ' + e2.hora + ' con ' + nombreSonido(e2.radio) + '. Dejá el reloj abierto.'; }); },
-      function () { $('aestado').innerHTML = 'No se pudo guardar (¿sin internet?).'; });
+      function (st, tx) {
+        if (/clave/.test(tx || '')) { $('aestado').innerHTML = 'La clave de familia no es correcta.'; $('kbox').style.display = 'block'; }
+        else $('aestado').innerHTML = 'No se pudo guardar (' + (st ? 'error ' + st : 'sin conexión') + ').';
+      });
   };
   $('aBorrar').onclick = function () {
     if (!edit || !edit.id) return;
@@ -1011,6 +1030,20 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   setInterval(revisar, 5000);
   setInterval(pintarChip, 60000);
 
+  // ---------- Clave: si falta o está mal, pedirla ----------
+  function chequearClave() {
+    var c = clave();
+    if (!c) { $('kbox').style.display = 'block'; return; }
+    rpc('listar_fotos', { clave: c }, function (l) { $('kbox').style.display = (l && l.length) ? 'none' : 'block'; });
+  }
+  $('kok').onclick = function (e) {
+    cortar(e);
+    var c = $('kinput').value.replace(/\s/g, '').toLowerCase(); if (!c) return;
+    try { localStorage.setItem('clave-fotos', c); } catch (er) {}
+    location.replace('reloj-clima.html?k=' + encodeURIComponent(c) + '&v=' + new Date().getTime());
+  };
+  chequearClave(); setInterval(chequearClave, 10 * 60000);
+
   // ---------- Mensaje grande ----------
   var mostrado = null, repetir = null;
   function tresPitidos() { try { if (window.relojMarimba) window.relojMarimba(); else beep(); } catch (e) {} }
@@ -1044,7 +1077,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-9';
+var VERSION_RELOJ = 'v-20261201-10';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
