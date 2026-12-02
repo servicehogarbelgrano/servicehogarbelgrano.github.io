@@ -98,6 +98,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 #restado{color:#aaa;font-size:3.6vw;min-height:1.3em;margin:1vh 0 2vh}
 @media (orientation:landscape){#restado{font-size:3.4vh}}
 body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
+@media (orientation:portrait){#wrap{padding-top:9vh}}
 #achip{position:fixed;top:1.5vh;left:45vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444}
 @media (orientation:landscape){#achip{font-size:3.4vh;padding:1vh 2vw}}
 #achip.on{background:#6a4a00;border-color:#d9a400}
@@ -717,8 +718,9 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   function ubicar() {
     var f = document.getElementById('fchip');
     if (f) $('rchip').style.left = (f.offsetLeft + f.offsetWidth + 10) + 'px';
-    var r = $('rchip'), a = document.getElementById('achip');
-    if (a) a.style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px';
+    // el despertador va debajo del temporizador, a la derecha, para no tapar la hora grande
+    var t = document.getElementById('tchip'), a = document.getElementById('achip');
+    if (a && t) { a.style.left = Math.max(0, t.offsetLeft + t.offsetWidth - a.offsetWidth) + 'px'; a.style.top = (t.offsetTop + t.offsetHeight + 8) + 'px'; }
   }
   window.relojUbicar = ubicar;
   // Para el despertador: la radio se puede prender sin tocar la pantalla
@@ -733,7 +735,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
     try { if (window.relojUnlock) window.relojUnlock(); } catch (e) {}
     if (actual < 0) { try { audio.src = SILENCIO; var p = audio.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e) {} }
   }, true);
-  ubicar(); setTimeout(ubicar, 500);
+  ubicar(); setTimeout(ubicar, 500); setInterval(ubicar, 1000);   // el temporizador cambia de ancho
   window.addEventListener('resize', ubicar); window.addEventListener('orientationchange', function () { setTimeout(ubicar, 300); });
   pintar();
 })();
