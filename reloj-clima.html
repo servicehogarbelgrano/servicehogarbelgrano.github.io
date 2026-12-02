@@ -692,6 +692,13 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       try { audio.pause(); } catch (e) {}
       return;
     }
+    // Cada intento usa un reproductor nuevo (como abrir el link en Safari): el viejo queda
+    // "trabado" en el iPad después de abort/emptied y suspende la descarga enseguida.
+    try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) {}
+    var nuevo = document.createElement('audio');
+    nuevo.setAttribute('preload', 'auto');
+    try { if (audio.parentNode) audio.parentNode.replaceChild(nuevo, audio); else document.body.appendChild(nuevo); } catch (e) { document.body.appendChild(nuevo); }
+    audio = nuevo;
     var listo = false, mio = ++intento, t0 = new Date().getTime(), diag = [];
     // diagnóstico chiquito debajo del estado: qué va pasando con el audio en este intento
     function anotar(ev) {
@@ -1037,7 +1044,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-8';
+var VERSION_RELOJ = 'v-20261201-9';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
