@@ -187,9 +187,53 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
     });
   }
 
-  function subir(blob, ext, tipo) {
+  // Fecha en que se sacó la foto: del EXIF (DateTimeOriginal) y si no hay, la del archivo
+  function fechaExif(archivo) {
+    return new Promise(function (ok) {
+      if (!/jpe?g/i.test(archivo.type || archivo.name)) { ok(null); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        try {
+          var v = new DataView(fr.result), o = 2;
+          if (v.getUint16(0) !== 0xFFD8) { ok(null); return; }
+          while (o < v.byteLength - 4) {
+            var mk = v.getUint16(o), len = v.getUint16(o + 2);
+            if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
+              var t = o + 10, le = v.getUint16(t) === 0x4949;
+              var u16 = function (x) { return v.getUint16(x, le); }, u32 = function (x) { return v.getUint32(x, le); };
+              var leer = function (ifd, tags) {
+                var n = u16(t + ifd), r = {};
+                for (var k = 0; k < n; k++) {
+                  var e = t + ifd + 2 + k * 12, tag = u16(e);
+                  if (tags.indexOf(tag) >= 0) r[tag] = (u16(e + 2) === 2) ? u32(e + 8) : u32(e + 8);
+                }
+                return r;
+              };
+              var cad = function (off) { var q = ''; for (var k = 0; k < 19; k++) q += String.fromCharCode(v.getUint8(t + off + k)); return q; };
+              var ifd0 = leer(u32(t + 4), [0x8769, 0x0132]), f = null;
+              if (ifd0[0x8769]) { var ex = leer(ifd0[0x8769], [0x9003]); if (ex[0x9003]) f = cad(ex[0x9003]); }
+              if (!f && ifd0[0x0132]) f = cad(ifd0[0x0132]);
+              var m = f && /^(\d{4}):(\d{2}):(\d{2})/.exec(f);
+              ok(m && m[1] > '1990' ? m[1] + m[2] + m[3] : null); return;
+            }
+            o += 2 + len;
+          }
+        } catch (e) {}
+        ok(null);
+      };
+      fr.onerror = function () { ok(null); };
+      fr.readAsArrayBuffer(archivo.slice(0, 256 * 1024));
+    }).then(function (f) {
+      if (f) return f;
+      if (!archivo.lastModified) return null;
+      var d = new Date(archivo.lastModified);
+      return '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+    });
+  }
+
+  function subir(blob, ext, tipo, fecha) {
     ext = ext || 'jpg'; tipo = tipo || 'image/jpeg';
-    var nombre = clave + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    var nombre = clave + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + (fecha ? '-f' + fecha : '') + '.' + ext;
     return fetch(URL_SB + '/storage/v1/object/fotos/' + nombre, {
       method: 'POST', headers: cab({ 'Content-Type': tipo }), body: blob
     }).then(function (r) {
@@ -300,11 +344,11 @@ hr{border:0;border-top:1px solid #333;margin:30px 0 10px}
           });
         }).then(function (b) {
           est.textContent = 'Subiendo video (' + (b.size / 1048576).toFixed(1) + ' MB)...';
-          return subir(b, 'mp4', 'video/mp4');
+          return fechaExif(a).then(function (f) { return subir(b, 'mp4', 'video/mp4', f); });
         });
       } else {
         est.textContent = 'Subiendo ' + (i + 1) + ' de ' + total + '...';
-        trabajo = achicar(a).then(function (b) { return subir(b); });
+        trabajo = fechaExif(a).then(function (f) { return achicar(a).then(function (b) { return subir(b, 'jpg', 'image/jpeg', f); }); });
       }
       trabajo.then(function () { hechas++; paso(i + 1); })
         .catch(function (e) {

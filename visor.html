@@ -15,6 +15,31 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
 .capa.e-slide.ver{-webkit-transform:translateX(0);transform:translateX(0)}
 .capa.e-zoom{-webkit-transform:scale(1.25);transform:scale(1.25);-webkit-transition:opacity 1.6s,-webkit-transform 1.6s ease-out;transition:opacity 1.6s,transform 1.6s ease-out}
 .capa.e-zoom.ver{-webkit-transform:scale(1);transform:scale(1)}
+.capa.e-izq{-webkit-transform:translateX(-100%);transform:translateX(-100%);opacity:1;-webkit-transition:-webkit-transform 1.4s ease-out;transition:transform 1.4s ease-out}
+.capa.e-izq.ver{-webkit-transform:translateX(0);transform:translateX(0)}
+.capa.e-arriba{-webkit-transform:translateY(-100%);transform:translateY(-100%);opacity:1;-webkit-transition:-webkit-transform 1.5s cubic-bezier(.2,1.25,.4,1);transition:transform 1.5s cubic-bezier(.2,1.25,.4,1)}
+.capa.e-arriba.ver{-webkit-transform:translateY(0);transform:translateY(0)}
+.capa.e-abajo{-webkit-transform:translateY(100%);transform:translateY(100%);opacity:1;-webkit-transition:-webkit-transform 1.4s ease-out;transition:transform 1.4s ease-out}
+.capa.e-abajo.ver{-webkit-transform:translateY(0);transform:translateY(0)}
+.capa.e-giro{-webkit-transform:scale(.3) rotate(-25deg);transform:scale(.3) rotate(-25deg);-webkit-transition:opacity 1.4s,-webkit-transform 1.6s ease-out;transition:opacity 1.4s,transform 1.6s ease-out}
+.capa.e-giro.ver{-webkit-transform:scale(1) rotate(0);transform:scale(1) rotate(0)}
+.capa.e-cortina{-webkit-transform:scaleX(0);transform:scaleX(0);opacity:1;-webkit-transition:-webkit-transform 1.3s ease-in-out;transition:transform 1.3s ease-in-out}
+.capa.e-cortina.ver{-webkit-transform:scaleX(1);transform:scaleX(1)}
+.capa.e-persiana{-webkit-transform:scaleY(0);transform:scaleY(0);opacity:1;-webkit-transition:-webkit-transform 1.3s ease-in-out;transition:transform 1.3s ease-in-out}
+.capa.e-persiana.ver{-webkit-transform:scaleY(1);transform:scaleY(1)}
+.capa.e-alejar{-webkit-transform:scale(.6);transform:scale(.6);-webkit-transition:opacity 1.6s,-webkit-transform 1.8s ease-out;transition:opacity 1.6s,transform 1.8s ease-out}
+.capa.e-alejar.ver{-webkit-transform:scale(1);transform:scale(1)}
+.capa.e-blur{-webkit-filter:blur(25px);filter:blur(25px);-webkit-transition:opacity 1.8s,-webkit-filter 1.8s;transition:opacity 1.8s,filter 1.8s}
+.capa.e-blur.ver{-webkit-filter:blur(0);filter:blur(0)}
+.capa.pared{background:#1c1c1c;background-image:-webkit-radial-gradient(center,ellipse,#3a3a3a 0%,#121212 100%);background-image:radial-gradient(ellipse at center,#3a3a3a 0%,#121212 100%)}
+.cuadro{position:absolute;box-sizing:border-box;background-size:cover;background-position:center;box-shadow:0 2vh 5vh rgba(0,0,0,.7)}
+.m-blanco{border:3.5vh solid #fbfaf6;outline:1px solid #ccc}
+.m-madera{border:3vh solid #6b4426;border-color:#7a4e2c #5a3a1f #4e321a #6b4426}
+.m-negro{border:2.2vh solid #111;box-shadow:0 0 0 1.4vh #f2f2f2,0 2vh 5vh rgba(0,0,0,.8)}
+.m-dorado{border:3vh solid #b8902f;border-color:#d8b45a #a37a22 #8c6818 #c49a3a;box-shadow:inset 0 0 0 .6vh #6d5214,0 2vh 5vh rgba(0,0,0,.7)}
+.m-redondo{border:1.2vh solid #fff;border-radius:4vh}
+.m-sepia{border:2.5vh solid #efe6d2;-webkit-filter:sepia(.6);filter:sepia(.6)}
+.cuadro .tx{position:absolute;right:1vh;bottom:.6vh;color:#fff;font-size:2.6vh;text-shadow:0 0 6px #000}
 .capa.mesa{background:#2b2118;background-image:-webkit-radial-gradient(center,ellipse,#4a3a2a 0%,#1e1610 100%);background-image:radial-gradient(ellipse at center,#4a3a2a 0%,#1e1610 100%)}
 .pol{position:absolute;background:#f7f5ef;padding:1.6vh 1.6vh 7vh 1.6vh;box-shadow:0 1.5vh 4vh rgba(0,0,0,.6);-webkit-transition:opacity 1s,-webkit-transform 1s ease-out;transition:opacity 1s,transform 1s ease-out;opacity:0}
 .capa video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
@@ -98,11 +123,15 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
     ['scale(1.1) translate(0,3%)', 'scale(1.1) translate(0,-3%)'],
     ['scale(1.05) rotate(-1deg)', 'scale(1.12) rotate(1deg)']
   ];
-  var ENTRADAS = ['', '', 'e-slide', 'e-zoom'];
+  var ENTRADAS = ['', 'e-slide', 'e-izq', 'e-arriba', 'e-abajo', 'e-zoom', 'e-giro', 'e-cortina', 'e-persiana', 'e-alejar', 'e-blur'];
+  var MARCOS = ['m-blanco', 'm-madera', 'm-negro', 'm-dorado', 'm-redondo', 'm-sepia'];
+  var tam = {};
   var MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   function al(a) { return a[Math.floor(Math.random() * a.length)]; }
   function poner(el, t) { el.style.webkitTransform = t; el.style.transform = t; }
   function fechaDe(i) {
+    var f = /-f(\d{4})(\d{2})(\d{2})\./.exec(lista[i].nombre);   // fecha en que se sacó la foto
+    if (f) return parseInt(f[3], 10) + ' ' + MESES[parseInt(f[2], 10) - 1] + ' ' + f[1];
     var m = /\/(\d{13})-/.exec(lista[i].nombre); if (!m) return '';
     var d = new Date(parseInt(m[1], 10)); return d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear();
   }
@@ -110,14 +139,15 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
     var faltan = idxs.length, ok = [];
     idxs.forEach(function (i) {
       var im = new Image();
-      im.onload = function () { ok.push(i); if (--faltan === 0) cb(ok); };
+      im.onload = function () { tam[i] = [im.naturalWidth || im.width, im.naturalHeight || im.height]; ok.push(i); if (--faltan === 0) cb(ok); };
       im.onerror = function () { if (--faltan === 0) cb(ok); };
       im.src = urlFoto(i);
     });
   }
   function entrar(sig) {
     var ent = al(ENTRADAS);
-    sig.className = 'capa ' + ent + (sig.getAttribute('data-mesa') ? ' mesa' : '');
+    var fondo = sig.getAttribute('data-mesa');
+    sig.className = 'capa ' + ent + (fondo === '1' ? ' mesa' : fondo === 'p' ? ' pared' : '');
     sig.style.zIndex = 2; capas[activa].style.zIndex = 1;
     sig.offsetWidth;
     sig.className += ' ver';
@@ -160,6 +190,19 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
       })(ps[q], q);
     });
   }
+  function cuadro(idx) {
+    precargar([idx], function (ok) {
+      if (!ok.length) { programar(2); return; }
+      var sig = capas[1 - activa]; sig.setAttribute('data-mesa', 'p');
+      var W = window.innerWidth, H = window.innerHeight, t = tam[idx] || [4, 3];
+      var esc = Math.min(W * 0.78 / t[0], H * 0.8 / t[1]), w = Math.round(t[0] * esc), h = Math.round(t[1] * esc);
+      var rot = (Math.random() * 4 - 2).toFixed(1);
+      sig.innerHTML = '<div class="cuadro ' + al(MARCOS) + '" style="left:' + Math.round((W - w) / 2) + 'px;top:' + Math.round((H - h) / 2) + 'px;width:' + w + 'px;height:' + h +
+        'px;background-image:url(&quot;' + urlFoto(idx) + '&quot;)"><div class="tx">' + fechaDe(idx) + '</div></div>';
+      poner(sig.children[0], 'rotate(' + rot + 'deg)');
+      entrar(sig);
+    });
+  }
   function esVideo(i) { return /\.mp4$/i.test(lista[i].nombre); }
   function videoSlide(idx) {
     var sig = capas[1 - activa]; sig.removeAttribute('data-mesa');
@@ -179,16 +222,19 @@ html,body{cursor:pointer;margin:0;padding:0;height:100%;background:#000;color:#f
     if (esVideo(idx)) { videoSlide(idx); return; }
     var fotos = []; for (var z = 0; z < lista.length; z++) if (!esVideo(z)) fotos.push(z);
     var r = Math.random(), ancho = window.innerWidth > window.innerHeight;
-    if (fotos.length >= 3 && r < 0.25) {
+    if (fotos.length >= 3 && r < 0.2) {
       // collage de 3 o 4 fotos
       var n = Math.min(fotos.length, Math.random() < 0.5 ? 3 : 4), idxs = [idx];
       while (idxs.length < n) { var c = fotos[Math.floor(Math.random() * fotos.length)]; if (idxs.indexOf(c) < 0) idxs.push(c); }
       var L3 = ancho ? [[6, 10, 30, 70], [36, 6, 30, 70], [66, 14, 28, 68]] : [[6, 6, 52, 40], [40, 30, 54, 40], [8, 54, 52, 40]];
       var L4 = ancho ? [[4, 6, 26, 62], [28, 30, 26, 62], [52, 4, 26, 62], [72, 28, 24, 62]] : [[4, 4, 46, 36], [50, 8, 46, 36], [6, 50, 46, 36], [48, 56, 46, 36]];
       polaroids(idxs, n === 3 ? L3 : L4);
-    } else if (r < 0.5) {
+    } else if (r < 0.4) {
       // una foto impresa sobre la mesa
       polaroids([idx], ancho ? [[30, 8, 40, 80]] : [[10, 16, 80, 62]]);
+    } else if (r < 0.65) {
+      // cuadro colgado con marco (blanco, madera, negro, dorado, redondeado o sepia)
+      cuadro(idx);
     } else kenburns(idx);
     var nx = orden.length > 1 ? orden[(pos + 1) % orden.length] : -1;
     if (nx >= 0 && !esVideo(nx)) { var p = new Image(); p.src = urlFoto(nx); }
