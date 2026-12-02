@@ -102,7 +102,13 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
 @media (orientation:landscape){#achip{font-size:3.4vh;padding:1vh 2vw}}
 #achip.on{background:#6a4a00;border-color:#d9a400}
 #apanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.96);z-index:10;text-align:center;padding:3vh 4vw;box-sizing:border-box;overflow:auto}
-#ahora{font-size:16vh;font-weight:200;line-height:1.1}
+#ruedas{position:relative;display:inline-block;margin:1.5vh 0;background:#111;border-radius:20px;padding:0 3vw}
+.rueda{display:inline-block;vertical-align:middle;width:16vh;overflow-y:scroll;-webkit-overflow-scrolling:touch;text-align:center}
+.rueda::-webkit-scrollbar{display:none}
+.rueda div{font-weight:200;color:#777}
+.rueda div.sel{color:#fff}
+#rdos{display:inline-block;vertical-align:middle;font-size:9vh;font-weight:200;margin:0 1vw}
+#rbanda{position:absolute;left:1.5vw;right:1.5vw;top:50%;border-top:1px solid #555;border-bottom:1px solid #555;pointer-events:none}
 .ab{display:inline-block;margin:.8vh .8vw;padding:1.8vh 3vw;border-radius:14px;background:#2a2a2a;color:#fff;font-size:3.4vh;cursor:pointer}
 .ab.sel{background:#1d5fa8}
 #alarma,#mensaje{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:12;text-align:center;padding:8vh 5vw;box-sizing:border-box;cursor:pointer}
@@ -154,8 +160,8 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <div id="achip">&#9200;</div>
 <div id="apanel">
   <div style="font-size:5vh">&#9200; Despertador</div>
-  <div id="ahora">07:00</div>
-  <div><span class="ab" data-d="-60">&minus; 1 h</span><span class="ab" data-d="60">+ 1 h</span><span class="ab" data-d="-5">&minus; 5 min</span><span class="ab" data-d="5">+ 5 min</span></div>
+  <div id="ruedas"><div class="rueda" id="rHora"></div><span id="rdos">:</span><div class="rueda" id="rMin"></div><div id="rbanda"></div></div>
+  <div style="color:#888;font-size:2.6vh">Deslizá los números para arriba o para abajo</div>
   <div style="margin-top:1.5vh"><span class="ab" id="aTodos">Todos los días</span><span class="ab" id="aSemana">Lunes a viernes</span></div>
   <div style="margin-top:1.5vh;color:#aaa;font-size:3vh">Suena con:</div>
   <div id="asonidos"></div>
@@ -750,8 +756,44 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       if (l && l.length) { conf = l[0]; try { localStorage.setItem('despertador', JSON.stringify(conf)); } catch (e) {} pintarChip(); }
     });
   }
+  // ---- Ruedas de hora y minutos (como el despertador del celular)
+  var ITEM = 0, VIS = 5;
+  function armarRueda(el, n) {
+    ITEM = Math.round(window.innerHeight * 0.072);
+    var h = '', i;
+    for (i = 0; i < 2; i++) h += '<div>&nbsp;</div>';
+    for (i = 0; i < n; i++) h += '<div>' + pad(i) + '</div>';
+    for (i = 0; i < 2; i++) h += '<div>&nbsp;</div>';
+    el.innerHTML = h;
+    el.style.height = (ITEM * VIS) + 'px';
+    var d = el.children;
+    for (i = 0; i < d.length; i++) { d[i].style.height = ITEM + 'px'; d[i].style.lineHeight = ITEM + 'px'; d[i].style.fontSize = Math.round(ITEM * 0.75) + 'px'; }
+    var b = $('rbanda'); b.style.height = ITEM + 'px'; b.style.marginTop = (-ITEM / 2) + 'px';
+    var quieto = null;
+    el.onscroll = function () {
+      marcar(el);
+      clearTimeout(quieto);
+      quieto = setTimeout(function () { ajustar(el); }, 160);
+    };
+  }
+  function valorDe(el) { return Math.max(0, Math.min(el.children.length - 5, Math.round(el.scrollTop / ITEM))); }
+  function marcar(el) {
+    var v = valorDe(el), d = el.children;
+    for (var i = 0; i < d.length; i++) d[i].className = (i === v + 2) ? 'sel' : '';
+  }
+  function ajustar(el) {
+    var v = valorDe(el), destino = v * ITEM;
+    if (Math.abs(el.scrollTop - destino) > 1) el.scrollTop = destino;
+    marcar(el);
+    edit.hora = pad(valorDe($('rHora'))) + ':' + pad(valorDe($('rMin')));
+  }
+  function ponerRuedas() {
+    armarRueda($('rHora'), 24); armarRueda($('rMin'), 60);
+    var p = edit.hora.split(':');
+    $('rHora').scrollTop = parseInt(p[0], 10) * ITEM; $('rMin').scrollTop = parseInt(p[1], 10) * ITEM;
+    marcar($('rHora')); marcar($('rMin'));
+  }
   function pintarPanel() {
-    $('ahora').innerHTML = edit.hora;
     $('aTodos').className = 'ab' + (edit.dias === '0123456' ? ' sel' : '');
     $('aSemana').className = 'ab' + (edit.dias === '12345' ? ' sel' : '');
     $('aActivo').innerHTML = edit.activo ? 'Activado' : 'Desactivado';
@@ -766,12 +808,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   $('achip').onclick = function (e) {
     cortar(e);
     edit = conf ? { hora: conf.hora, activo: conf.activo, radio: conf.radio, dias: conf.dias } : { hora: '07:00', activo: true, radio: 0, dias: '12345' };
-    $('aestado').innerHTML = ''; pintarPanel(); $('apanel').style.display = 'block';
-  };
-  var ajustes = document.querySelectorAll('#apanel .ab[data-d]');
-  for (var q = 0; q < ajustes.length; q++) ajustes[q].onclick = function () {
-    var p = edit.hora.split(':'), m = parseInt(p[0], 10) * 60 + parseInt(p[1], 10) + parseInt(this.getAttribute('data-d'), 10);
-    m = (m + 1440) % 1440; edit.hora = pad(Math.floor(m / 60)) + ':' + pad(m % 60); pintarPanel();
+    $('aestado').innerHTML = ''; pintarPanel(); $('apanel').style.display = 'block'; ponerRuedas();
   };
   $('aTodos').onclick = function () { edit.dias = '0123456'; pintarPanel(); };
   $('aSemana').onclick = function () { edit.dias = '12345'; pintarPanel(); };
@@ -779,6 +816,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   $('aCerrar').onclick = function () { $('apanel').style.display = 'none'; };
   $('aGuardar').onclick = function () {
     var c = clave(); $('aestado').innerHTML = 'Guardando...';
+    edit.hora = pad(valorDe($('rHora'))) + ':' + pad(valorDe($('rMin')));
     conf = { hora: edit.hora, activo: edit.activo, radio: edit.radio, dias: edit.dias };
     try { localStorage.setItem('despertador', JSON.stringify(conf)); } catch (e) {}
     pintarChip();
