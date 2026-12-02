@@ -373,6 +373,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
     o.start(t0); o.stop(t0 + dur + 0.05);
   }
   window.relojUnlock = unlock; window.relojBeep = beep; window.relojMarimba = marimba;
+  setInterval(function () { try { if (ctx && ctx.state !== 'closed') { var o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g); g.connect(ctx.destination); o.start(0); o.stop(ctx.currentTime + 0.02); } } catch (e) {} }, 20000);
   function fmt(ms) {
     var t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
     return (h > 0 ? h + ':' + pad(m) : pad(m)) + ':' + pad(sec);
@@ -852,7 +853,10 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 
   function pararPitidos() { if (pitidos) { clearInterval(pitidos); pitidos = null; } }
   function beep() { try { if (window.relojBeep) window.relojBeep(); } catch (e) {} }
-  function pitar() { pararPitidos(); beep(); pitidos = setInterval(beep, 1200); }
+  // En el iPad la radio (audio) no siempre arranca sola; el sonido del reloj (Web Audio) sí:
+  // suena la marimba enseguida y se calla cuando la radio empieza a sonar
+  function campana() { try { if (window.relojMarimba) window.relojMarimba(); else beep(); } catch (e) {} }
+  function pitar() { pararPitidos(); campana(); pitidos = setInterval(campana, 2500); }
   function sonar(info) {
     sonando = true;
     try { if (window.cerrarFotos) window.cerrarFotos(); } catch (e) {}
@@ -860,18 +864,20 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
     $('alHora').innerHTML = conf.hora;
     $('alInfo').innerHTML = info || '';
     $('alarma').style.display = 'block';
+    pitar();
     if (conf.radio >= 0 && window.radioTocar) {
       window.radioTocar(conf.radio);
-      clearTimeout(chequeoRadio);
-      // si en 30 segundos la radio no arrancó, suena el pitido
-      chequeoRadio = setTimeout(function () {
-        if (sonando && !(window.radioSonando && window.radioSonando())) { $('alInfo').innerHTML = 'La radio no conectó: suena el pitido'; pitar(); }
-      }, 30000);
-    } else pitar();
+      $('alInfo').innerHTML = 'Conectando ' + nombreSonido(conf.radio) + '...';
+      clearInterval(chequeoRadio);
+      chequeoRadio = setInterval(function () {
+        if (sonando && window.radioSonando && window.radioSonando()) { pararPitidos(); $('alInfo').innerHTML = '&#128251; ' + nombreSonido(conf.radio); clearInterval(chequeoRadio); }
+      }, 1000);
+      setTimeout(function () { if (sonando && pitidos) { $('alInfo').innerHTML = 'La radio no conectó'; clearInterval(chequeoRadio); } }, 90000);
+    }
     clearTimeout(finAuto); finAuto = setTimeout(apagar, 30 * 60000);   // se apaga sola a la media hora
   }
   function apagar() {
-    sonando = false; clearTimeout(chequeoRadio); clearTimeout(finAuto); pararPitidos();
+    sonando = false; clearInterval(chequeoRadio); clearTimeout(finAuto); pararPitidos();
     $('alarma').style.display = 'none';
     try { if (conf && conf.radio >= 0 && window.radioApagar) window.radioApagar(); } catch (e) {}
   }
