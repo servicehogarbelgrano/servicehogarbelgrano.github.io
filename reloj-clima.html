@@ -1112,7 +1112,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-10';
+var VERSION_RELOJ = 'v-20261205-11';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1227,7 +1227,7 @@ var VERSION_RELOJ = 'v-20261205-10';
     $('tvcaja').innerHTML = html;
     recargando = false;
     $('tvreint').style.display = 'none';
-    if (!tocadoReint) intentoTV = 0;
+    intentoTV = 0; vueltaTV = 0;
     tocadoReint = false;
     if (!c.url) vigilar(idx, html); else { clearInterval(revisarTV); clearInterval(pedir); }
     $('tv').style.display = 'block';
@@ -1264,12 +1264,24 @@ var VERSION_RELOJ = 'v-20261205-10';
     var f = $('tvcaja').getElementsByTagName('iframe')[0];
     try { if (f && f.contentWindow) f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', '*'); } catch (e) {}
   }
-  // Probado en el iPad: las recargas automáticas no sirven (sin un toque el iPad no deja cargar el video);
-  // la recarga tocando sí. Por eso, cuando el video se traba, aparece un botón grande para tocar.
+  // Recarga sola hasta 6 intentos; al llegar a 6 hace una recarga completa (como tocar Recargar) y
+  // vuelve a contar. Después de 3 vueltas deja el botón grande para tocar.
+  var vueltaTV = 0;
   function recargarSolo(motivo) {
-    clearInterval(revisarTV); clearInterval(pedir);
-    avisoTV('se trabó (' + motivo + ')');
-    $('tvreint').style.display = 'block';
+    if (intentoTV >= 6) {
+      clearInterval(revisarTV); clearInterval(pedir);
+      if (vueltaTV >= 2) { avisoTV('se trabó (' + motivo + ')'); $('tvreint').style.display = 'block'; return; }
+      vueltaTV++;
+      var vuelta = vueltaTV;
+      recargando = true; ver(actualTV);      // recarga completa; ver() reinicia el contador
+      vueltaTV = vuelta;
+      avisoTV('recarga completa...');
+      return;
+    }
+    intentoTV++;
+    avisoTV('recargando (' + motivo + ')... intento ' + intentoTV);
+    vivoYT = false; est = { estado: null, t: -1, quieto: 0, desde: new Date().getTime(), ultimo: 0, error: false };
+    $('tvcaja').innerHTML = htmlTV;
   }
   function vigilar(idx, html) {
     htmlTV = html; idxTV = idx;
@@ -1280,6 +1292,7 @@ var VERSION_RELOJ = 'v-20261205-10';
     revisarTV = setInterval(function () {
       if (actualTV !== idxTV || $('tv').style.display !== 'block') { clearInterval(revisarTV); clearInterval(pedir); return; }
       var ahora = new Date().getTime(), en = (ahora - est.desde) / 1000;
+      inicio = Math.max(inicio, est.desde);
       if (est.estado === 1) est.quieto++;          // "reproduciendo": contar segundos sin que avance el tiempo
       if (!vivoYT) { if ((ahora - inicio) / 1000 > 8 && (ahora - est.desde) / 1000 > 8) recargarSolo('no responde'); return; }
       if (est.error) { recargarSolo('error'); return; }
