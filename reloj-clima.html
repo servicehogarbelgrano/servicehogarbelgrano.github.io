@@ -1126,7 +1126,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-18';
+var VERSION_RELOJ = 'v-20261205-19';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1310,7 +1310,7 @@ var VERSION_RELOJ = 'v-20261205-18';
   function vigilar(idx, html) {
     htmlTV = html; idxTV = idx;
     vivoYT = false; est = { estado: null, t: -1, quieto: 0, desde: new Date().getTime(), ultimo: 0, error: false };
-    var inicio = new Date().getTime(), okAvisado = false;
+    var inicio = new Date().getTime(), okAvisado = false, andando = 0;
     clearInterval(pedir); pedir = setInterval(hablar, 1000);
     clearInterval(revisarTV);
     revisarTV = setInterval(function () {
@@ -1320,7 +1320,13 @@ var VERSION_RELOJ = 'v-20261205-18';
       if (est.estado === 1) est.quieto++;          // "reproduciendo": contar segundos sin que avance el tiempo
       if (!vivoYT) { if ((ahora - inicio) / 1000 > 8 && (ahora - est.desde) / 1000 > 8) recargarSolo('no responde'); return; }
       if (est.error) { recargarSolo('error'); return; }
-      if (est.estado === 1 && est.quieto <= 2) { if (!okAvisado) { okAvisado = true; avisoTV(intentoTV > 0 ? 'cargó al intento ' + (intentoTV + 1) : 'en vivo'); } return; }
+      if (est.estado === 1 && est.quieto <= 2) {
+        if (!okAvisado) { okAvisado = true; avisoTV(intentoTV > 0 ? 'cargó al intento ' + (intentoTV + 1) : 'en vivo'); }
+        // Ya arrancó: después de unos segundos andando se deja de vigilar. En el iPad el reproductor avisa
+        // salteado y parecía "congelado" estando bien (pasaba con C5N), y la recarga lo cortaba.
+        if (++andando >= 5) { clearInterval(revisarTV); clearInterval(pedir); }
+        return;
+      }
       if (est.estado === 1 && est.quieto > 8) { recargarSolo('imagen congelada'); return; }
       if (est.estado === 3 && en > 12) { recargarSolo('se quedó cargando'); return; }
       // sin arrancar: se avisa un momento y, si sigue igual (en el iPad tocarlo a veces no hace nada), se recarga
