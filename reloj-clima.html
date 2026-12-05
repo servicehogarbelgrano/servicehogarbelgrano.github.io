@@ -111,6 +111,8 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
 #tvcerrar{position:absolute;top:1.5vh;right:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12;cursor:pointer}
 .tvflecha{position:absolute;top:42%;width:9vh;height:9vh;line-height:9vh;border-radius:50%;background:rgba(40,40,40,.6);color:#fff;font-size:4.5vh;text-align:center;z-index:12;cursor:pointer}
 #tvant{left:1.5vw}#tvsig{right:1.5vw}
+#tvajuste{display:none;position:absolute;bottom:2vh;left:2vw;z-index:12}
+#tvajuste span{display:inline-block;margin-right:1vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 2.5vw;font-size:3vh;cursor:pointer}
 #tvrec{position:absolute;bottom:2vh;right:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12;cursor:pointer}
 .tvsec{color:#ccc;font-size:3.4vh;margin:2vh 0 .5vh;text-align:left;padding-left:9%}
 #tvnombre{position:absolute;top:1.5vh;left:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12}
@@ -191,7 +193,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   <div id="tvlista"></div>
   <span class="rb" id="tvpcerrar" style="background:#333">Cerrar</span>
 </div>
-<div id="tv"><div id="tvnombre"></div><div id="tvcerrar">&#10005; Volver al reloj</div><div id="tvant" class="tvflecha">&#9664;</div><div id="tvsig" class="tvflecha">&#9654;</div><div id="tvrec">&#8635; Recargar</div><div id="tvcaja"></div></div>
+<div id="tv"><div id="tvnombre"></div><div id="tvcerrar">&#10005; Volver al reloj</div><div id="tvant" class="tvflecha">&#9664;</div><div id="tvsig" class="tvflecha">&#9654;</div><div id="tvrec">&#8635; Recargar</div><div id="tvajuste"><span id="tvsube">&#9650;</span><span id="tvbaja">&#9660;</span></div><div id="tvcaja"></div></div>
 <div id="uchip">&#8635; Hay una versión nueva: tocá para actualizar</div>
 <div id="kbox"><div style="margin-bottom:1vh">Falta la clave de familia (no se ven fotos, alarmas ni cumpleaños)</div><input type="text" id="kinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="clave"><span class="ab" id="kok" style="background:#0a6">Guardar</span></div>
 <div id="apanel">
@@ -1109,7 +1111,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-5';
+var VERSION_RELOJ = 'v-20261205-6';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1197,11 +1199,20 @@ var VERSION_RELOJ = 'v-20261205-5';
     try { if (window.cerrarFotos) window.cerrarFotos(); } catch (er) {}
     $('tvpanel').style.display = 'none';
     $('tvnombre').innerHTML = (c.g === 'm' ? '&#127925; ' : '&#128250; ') + c.n + ' <small style="color:#bbb">&middot; ' +
-      (c.pagina ? 'es la página de Telefe: bajá un poco hasta el video' : 'si no arranca, tocá el video o &#8635;') + '</small>';
+      (c.pagina ? 'sin sonido: tocá el parlante abajo a la izquierda del video' : 'si no arranca, tocá el video o &#8635;') + '</small>';
     // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
     var v = vivos[c.n], src = c.url ? c.url : v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0'
       : 'https://www.youtube.com/embed/live_stream?channel=' + c.id + '&autoplay=1&playsinline=1&rel=0';
     var html = '<iframe src="' + src + '" allow="autoplay; encrypted-media" allowfullscreen webkit-playsinline></iframe>';
+    if (c.pagina) {
+      // Telefe: se carga su página (a 1024 px de ancho) y se muestra recortada solo la parte del video, agrandada a la pantalla.
+      // El video está a 46 px del borde y 638 px desde arriba; con ▲ ▼ se corrige si la página cambia (se guarda)
+      var aj = 0; try { aj = parseInt(localStorage.getItem('telefeAjuste') || '0', 10) || 0; } catch (er) {}
+      var S = Math.min(window.innerWidth / 932, window.innerHeight / 524), tr = 'scale(' + S.toFixed(3) + ')';
+      html = '<div style="position:absolute;left:50%;top:50%;width:932px;height:524px;overflow:hidden;margin-left:-466px;margin-top:-262px;-webkit-transform:' + tr + ';transform:' + tr + '">' +
+        '<iframe src="' + src + '" scrolling="no" style="position:absolute;left:-46px;top:-' + (641 + aj) + 'px;width:1024px;height:3000px;border:0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>';
+    }
+    $('tvajuste').style.display = c.pagina ? 'block' : 'none';
     // Pruebas en el iPad: crear el reproductor más tarde (fuera del toque) deja todo en negro;
     // creado en el momento anda, pero a veces recién a la segunda. Por eso: se crea en el momento
     // y, una sola vez, se vuelve a crear solo a los 3 segundos (como tocar Recargar).
@@ -1220,6 +1231,13 @@ var VERSION_RELOJ = 'v-20261205-5';
   // cambiar de canal con las flechas (el video de YouTube se queda con los deslizamientos, por eso van botones)
   $('tvant').onclick = function (e) { cortar(e); ver((actualTV - 1 + CANALES.length) % CANALES.length); };
   $('tvsig').onclick = function (e) { cortar(e); ver((actualTV + 1) % CANALES.length); };
+  function ajustarTelefe(d) {
+    var aj = 0; try { aj = parseInt(localStorage.getItem('telefeAjuste') || '0', 10) || 0; } catch (er) {}
+    aj += d; try { localStorage.setItem('telefeAjuste', String(aj)); } catch (er) {}
+    var f = $('tvcaja').getElementsByTagName('iframe')[0]; if (f) f.style.top = '-' + (641 + aj) + 'px';
+  }
+  $('tvsube').onclick = function (e) { cortar(e); ajustarTelefe(-15); };
+  $('tvbaja').onclick = function (e) { cortar(e); ajustarTelefe(15); };
   $('tvrec').onclick = function (e) {
     cortar(e); if (actualTV < 0) return;
     // que se note el toque
