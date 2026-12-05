@@ -1108,7 +1108,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-1';
+var VERSION_RELOJ = 'v-20261205-2';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1178,7 +1178,7 @@ var VERSION_RELOJ = 'v-20261205-1';
     x.send();
   }
   bajarVivos(); setInterval(bajarVivos, 15 * 60000);
-  var h = '<div class="tvsec">&#128240; Noticias</div>', actualTV = -1, cargaTV = null;
+  var h = '<div class="tvsec">&#128240; Noticias</div>', actualTV = -1, cargaTV = null, recargando = false;
   for (var i = 0; i < CANALES.length; i++) {
     if (i > 0 && CANALES[i].g !== CANALES[i - 1].g) h += CANALES[i].g === 's'
       ? '<div class="tvsec">&#127908; Streaming <small style="color:#888">(en vivo solo cuando tienen programa)</small></div>'
@@ -1197,14 +1197,15 @@ var VERSION_RELOJ = 'v-20261205-1';
     // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
     var v = vivos[c.n], src = v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0'
       : 'https://www.youtube.com/embed/live_stream?channel=' + c.id + '&autoplay=1&playsinline=1&rel=0';
-    // "ir y volver" carga bien y recargar el mismo no: se vacía primero, se espera un poco y
-    // se pide con un número distinto para que el iPad no reuse el reproductor trabado
-    src += '&cb=' + new Date().getTime();   // (no usar t=, en YouTube es el segundo de inicio)
-    $('tvcaja').innerHTML = '';
+    // cambio de canal: el reproductor se crea enseguida (con el toque), como andaba antes.
+    // Recargar: se vacía, se espera un poco y se vuelve a crear igual (como "ir y volver").
+    var html = '<iframe src="' + src + '" allow="autoplay; encrypted-media" allowfullscreen webkit-playsinline></iframe>';
     clearTimeout(cargaTV);
-    cargaTV = setTimeout(function () {
-      $('tvcaja').innerHTML = '<iframe src="' + src + '" allow="autoplay; encrypted-media" allowfullscreen webkit-playsinline></iframe>';
-    }, 700);
+    if (recargando) {
+      recargando = false;
+      $('tvcaja').innerHTML = '';
+      cargaTV = setTimeout(function () { $('tvcaja').innerHTML = html; }, 1500);
+    } else $('tvcaja').innerHTML = html;
     $('tv').style.display = 'block';
     try { localStorage.setItem('tvUltimo', c.n); } catch (er) {}
   }
@@ -1216,7 +1217,7 @@ var VERSION_RELOJ = 'v-20261205-1';
   // cambiar de canal con las flechas (el video de YouTube se queda con los deslizamientos, por eso van botones)
   $('tvant').onclick = function (e) { cortar(e); ver((actualTV - 1 + CANALES.length) % CANALES.length); };
   $('tvsig').onclick = function (e) { cortar(e); ver((actualTV + 1) % CANALES.length); };
-  $('tvrec').onclick = function (e) { cortar(e); if (actualTV >= 0) ver(actualTV); };
+  $('tvrec').onclick = function (e) { cortar(e); if (actualTV >= 0) { recargando = true; ver(actualTV); } };
   // ubicar el botón al lado de la radio
   function ubicarTV() { var r = $('rchip'); if (r) $('tvchip').style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px'; }
   ubicarTV(); setTimeout(ubicarTV, 600); setInterval(ubicarTV, 2000);
