@@ -107,6 +107,7 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
 #tvpanel .rb{display:inline-block;width:26%;margin:.8vh .8vw;padding:2vh 1.5vw;border-radius:16px;background:#2a1f38;color:#fff;font-size:3.4vh;cursor:pointer}
 #tv{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:11}
 #tv iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0}
+#tvcaja{position:absolute;left:0;top:0;right:0;bottom:0;overflow:auto;-webkit-overflow-scrolling:touch}
 #tvcerrar{position:absolute;top:1.5vh;right:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12;cursor:pointer}
 .tvflecha{position:absolute;top:42%;width:9vh;height:9vh;line-height:9vh;border-radius:50%;background:rgba(40,40,40,.6);color:#fff;font-size:4.5vh;text-align:center;z-index:12;cursor:pointer}
 #tvant{left:1.5vw}#tvsig{right:1.5vw}
@@ -1108,7 +1109,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-4';
+var VERSION_RELOJ = 'v-20261205-5';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1149,6 +1150,7 @@ var VERSION_RELOJ = 'v-20261205-4';
     { g: 'n', n: 'Canal 26', id: 'UCrpMfcQNog595v5gAS-oUsQ' },
     { g: 'n', n: 'TV Pública', id: 'UCs231K71Bnu5295_x0MB5Pg' },
     { g: 'n', n: 'El Trece', id: '', url: 'https://api.vodgc.net/player/v2/embed/playerId/PRZ9KU1515679151/contentId/1427089' },
+    { g: 'n', n: 'Telefe', id: '', url: 'https://www.mitelefe.com/telefe-en-vivo', pagina: true },
     { g: 's', n: 'Luzu TV', id: 'UCTHaNTsP7hsVgBxARZTuajw' },
     { g: 's', n: 'Olga', id: 'UC7mJ2EDXFomeDIRFu5FtEbA' },
     { g: 'm', n: 'Quiero Música', id: 'UC_-fqnv3Rp8k9VJ06_aDIHg' },
@@ -1194,7 +1196,8 @@ var VERSION_RELOJ = 'v-20261205-4';
     try { if (window.radioSonando && window.radioSonando() && window.radioApagar) window.radioApagar(); } catch (er) {}
     try { if (window.cerrarFotos) window.cerrarFotos(); } catch (er) {}
     $('tvpanel').style.display = 'none';
-    $('tvnombre').innerHTML = (c.g === 'm' ? '&#127925; ' : '&#128250; ') + c.n + ' <small style="color:#bbb">&middot; si no arranca, tocá el video o &#8635;</small>';
+    $('tvnombre').innerHTML = (c.g === 'm' ? '&#127925; ' : '&#128250; ') + c.n + ' <small style="color:#bbb">&middot; ' +
+      (c.pagina ? 'es la página de Telefe: bajá un poco hasta el video' : 'si no arranca, tocá el video o &#8635;') + '</small>';
     // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
     var v = vivos[c.n], src = c.url ? c.url : v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0'
       : 'https://www.youtube.com/embed/live_stream?channel=' + c.id + '&autoplay=1&playsinline=1&rel=0';
@@ -1204,7 +1207,7 @@ var VERSION_RELOJ = 'v-20261205-4';
     // y, una sola vez, se vuelve a crear solo a los 3 segundos (como tocar Recargar).
     clearTimeout(cargaTV);
     $('tvcaja').innerHTML = html;
-    if (!recargando) cargaTV = setTimeout(function () { if (actualTV === idx && $('tv').style.display === 'block') $('tvcaja').innerHTML = html; }, 3000);
+    if (!recargando && !c.pagina) cargaTV = setTimeout(function () { if (actualTV === idx && $('tv').style.display === 'block') $('tvcaja').innerHTML = html; }, 3000);
     recargando = false;
     $('tv').style.display = 'block';
     try { localStorage.setItem('tvUltimo', c.n); } catch (er) {}
