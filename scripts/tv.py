@@ -8,6 +8,8 @@ CANALES = [
     ("A24", "UCR9120YBAqMfntqgRTKmkjQ"),
     ("Canal 26", "UCrpMfcQNog595v5gAS-oUsQ"),
     ("TV Pública", "UCs231K71Bnu5295_x0MB5Pg"),
+    ("Luzu TV", "UCTHaNTsP7hsVgBxARZTuajw"),
+    ("Olga", "UC7mJ2EDXFomeDIRFu5FtEbA"),
     ("Quiero Música", "UC_-fqnv3Rp8k9VJ06_aDIHg"),
     ("LN 104.9 Música", "UCwFdmeWekV3uGthAJENUu7A"),
     ("Éxitos latinos", "UCV_-bBDBHoPC2yzd7QKjSWw"),
