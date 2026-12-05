@@ -101,6 +101,15 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
 @media (orientation:portrait){#wrap{padding-top:9vh}}
 #activar{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:rgba(0,0,0,.82);color:#fff;text-align:center;padding-top:25vh;font-size:6vh;cursor:pointer}
 #uchip{display:none;position:fixed;bottom:2vh;right:2vw;background:#1d5fa8;color:#fff;border-radius:30px;padding:1vh 2.5vw;font-size:3vh;z-index:6;cursor:pointer}
+#tvchip{position:fixed;top:1.5vh;left:45vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444;cursor:pointer}
+@media (orientation:landscape){#tvchip{font-size:3.4vh;padding:1vh 2vw}}
+#tvpanel{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:10;text-align:center;padding:4vh 5vw;box-sizing:border-box;overflow:auto}
+#tvpanel .rb{display:inline-block;width:40%;margin:1.2vh 1vw;padding:2.4vh 2vw;border-radius:16px;background:#2a1f38;color:#fff;font-size:4vh;cursor:pointer}
+#tv{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:11}
+#tv iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0}
+#tvcerrar{position:absolute;top:1.5vh;right:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12;cursor:pointer}
+#tvnombre{position:absolute;top:1.5vh;left:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12}
+body.noche #tvchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
 #nchip{display:none;position:fixed;bottom:2vh;left:2vw;background:#222;color:#fff;border-radius:30px;padding:1vh 2.5vw;font-size:3vh;z-index:6;border:1px solid #444;cursor:pointer}
 #kbox{display:none;position:fixed;left:10vw;right:10vw;bottom:3vh;background:#5a1d1d;color:#fff;border-radius:16px;padding:2vh 3vw;text-align:center;font-size:3vh;z-index:14}
 #kbox input{font-size:3.4vh;padding:1.2vh;border-radius:10px;border:1px solid #888;background:#111;color:#fff;width:40vw;text-align:center}
@@ -170,6 +179,14 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <div id="activar"><div style="font-size:12vh">&#128266;</div><div>Tocá la pantalla</div><div style="font-size:3vh;color:#bbb;margin-top:2vh">para que puedan sonar la alarma, la radio y los avisos</div></div>
 <div id="achip">&#9200;</div>
 <div id="nchip"></div>
+<div id="tvchip">&#128250;</div>
+<div id="tvpanel">
+  <div style="font-size:6vh">&#128250; TV en vivo</div>
+  <div style="color:#aaa;font-size:3vh;margin:1vh 0 2vh">Noticieros y TV Pública (señales gratis de YouTube)</div>
+  <div id="tvlista"></div>
+  <span class="rb" id="tvpcerrar" style="background:#333">Cerrar</span>
+</div>
+<div id="tv"><div id="tvnombre"></div><div id="tvcerrar">&#10005; Volver al reloj</div><div id="tvcaja"></div></div>
 <div id="uchip">&#8635; Hay una versión nueva: tocá para actualizar</div>
 <div id="kbox"><div style="margin-bottom:1vh">Falta la clave de familia (no se ven fotos, alarmas ni cumpleaños)</div><input type="text" id="kinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="clave"><span class="ab" id="kok" style="background:#0a6">Guardar</span></div>
 <div id="apanel">
@@ -472,6 +489,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
       var ck = ''; try { ck = localStorage.getItem('clave-fotos') || ''; } catch (e) {}
       if (!ck) return;   // sin clave no tapa el reloj (se carga tocando Fotos)
       if (window.modoNoche) { reiniciar(); return; }   // de noche no pasa fotos (mucha luz)
+      var tv = document.getElementById('tv'); if (tv && tv.style.display === 'block') { reiniciar(); return; }   // mirando TV
       abrir();
     }, ESPERA);
   }
@@ -990,6 +1008,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   function pitar() { pararPitidos(); campana(); pitidos = setInterval(campana, 2500); }
   function sonar(a, info) {
     conf = a; sonando = true;
+    try { if (window.cerrarTV) window.cerrarTV(); } catch (e) {}
     try { if (window.cerrarFotos) window.cerrarFotos(); } catch (e) {}
     $('apanel').style.display = 'none';
     $('alHora').innerHTML = a.hora;
@@ -1085,11 +1104,11 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261201-11';
+var VERSION_RELOJ = 'v-20261204-1';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
-    var ids = ['alarma', 'mensaje', 'apanel', 'tpanel', 'rpanel', 'fotos'];
+    var ids = ['alarma', 'mensaje', 'apanel', 'tpanel', 'rpanel', 'fotos', 'tv', 'tvpanel'];
     for (var i = 0; i < ids.length; i++) { var el = document.getElementById(ids[i]); if (el && el.style.display === 'block') return true; }
     return false;
   }
@@ -1113,6 +1132,62 @@ var VERSION_RELOJ = 'v-20261201-11';
   }
   setTimeout(revisar, 30000);
   setInterval(revisar, 5 * 60000);
+})();
+</script>
+<script>
+// TV en vivo: noticieros y TV Pública con su señal oficial en YouTube (siempre el vivo del canal)
+(function () {
+  var CANALES = [
+    { n: 'TN', id: 'UCj6PcyLvpnIRT_2W_mwa9Aw' },
+    { n: 'C5N', id: 'UCFgk2Q2mVO1BklRQhSv6p0w' },
+    { n: 'LN+', id: 'UCba3hpU7EFBSk817y9qZkiA' },
+    { n: 'A24', id: 'UCR9120YBAqMfntqgRTKmkjQ' },
+    { n: 'Canal 26', id: 'UCrpMfcQNog595v5gAS-oUsQ' },
+    { n: 'TV Pública', id: 'UCs231K71Bnu5295_x0MB5Pg' }
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  function cortar(e) { if (e && e.stopPropagation) e.stopPropagation(); }
+  var vivos = {}; try { vivos = JSON.parse(localStorage.getItem('tvVivos') || '{}') || {}; } catch (e) {}
+  function bajarVivos() {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'tv.json?nocache=' + new Date().getTime(), true);
+    x.timeout = 15000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || x.status !== 200) return;
+      try {
+        var l = JSON.parse(x.responseText).canales, m = {};
+        for (var k = 0; k < l.length; k++) if (l[k].v) m[l[k].n] = l[k].v;
+        vivos = m; localStorage.setItem('tvVivos', JSON.stringify(m));
+      } catch (e) {}
+    };
+    x.send();
+  }
+  bajarVivos(); setInterval(bajarVivos, 15 * 60000);
+  var h = '';
+  for (var i = 0; i < CANALES.length; i++) h += '<span class="rb" data-i="' + i + '">' + CANALES[i].n + '</span>';
+  $('tvlista').innerHTML = h;
+  var b = $('tvlista').children;
+  for (var j = 0; j < b.length; j++) b[j].onclick = function (e) { cortar(e); ver(CANALES[parseInt(this.getAttribute('data-i'), 10)]); };
+  function ver(c) {
+    try { if (window.radioSonando && window.radioSonando() && window.radioApagar) window.radioApagar(); } catch (er) {}
+    try { if (window.cerrarFotos) window.cerrarFotos(); } catch (er) {}
+    $('tvpanel').style.display = 'none';
+    $('tvnombre').innerHTML = '&#128250; ' + c.n + ' &middot; si no arranca, tocá el video';
+    // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
+    var v = vivos[c.n], src = v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0'
+      : 'https://www.youtube.com/embed/live_stream?channel=' + c.id + '&autoplay=1&playsinline=1&rel=0';
+    $('tvcaja').innerHTML = '<iframe src="' + src + '" allow="autoplay; encrypted-media" allowfullscreen webkit-playsinline></iframe>';
+    $('tv').style.display = 'block';
+    try { localStorage.setItem('tvUltimo', c.n); } catch (er) {}
+  }
+  function cerrarTV() { $('tv').style.display = 'none'; $('tvcaja').innerHTML = ''; }
+  window.cerrarTV = cerrarTV;
+  $('tvchip').onclick = function (e) { cortar(e); bajarVivos(); $('tvpanel').style.display = 'block'; };
+  $('tvpcerrar').onclick = function (e) { cortar(e); $('tvpanel').style.display = 'none'; };
+  $('tvcerrar').onclick = function (e) { cortar(e); cerrarTV(); };
+  // ubicar el botón al lado de la radio
+  function ubicarTV() { var r = $('rchip'); if (r) $('tvchip').style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px'; }
+  ubicarTV(); setTimeout(ubicarTV, 600); setInterval(ubicarTV, 2000);
 })();
 </script>
 </body>

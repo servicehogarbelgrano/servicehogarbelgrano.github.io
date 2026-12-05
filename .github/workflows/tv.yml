@@ -1,0 +1,21 @@
+name: Actualizar canales de TV
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/tv.py
+      - run: |
+          if ! git diff --quiet tv.json; then
+            git config user.name "Claude"
+            git config user.email "noreply@anthropic.com"
+            git add tv.json
+            git commit -m "TV: códigos de los vivos actualizados"
+            git push
+          fi
