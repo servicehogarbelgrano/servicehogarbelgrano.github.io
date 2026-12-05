@@ -1127,7 +1127,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = '21';   // número corto, se ve en pantalla: subirlo en cada cambio
+var VERSION_RELOJ = '22';   // número corto, se ve en pantalla: subirlo en cada cambio
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1195,6 +1195,11 @@ var VERSION_RELOJ = '21';   // número corto, se ve en pantalla: subirlo en cada
     { g: 'n', n: 'Crónica TV', id: 'UCT7KFGv6s2a-rh2Jq8ZdM1g' },
     { g: 'n', n: 'Canal de la Ciudad', id: 'UCOV_Vx1baZJY9Tfvgm-UI3w' },
     { g: 'n', n: 'Net TV', id: '', url: 'https://rudo.video/live/nettv' },
+    { g: 'c', n: 'La 2 (cine y cultura)', id: '', hls: true, url: 'https://rtvelivestream.rtve.es/rtvesec/la2/la2_main.m3u8' },
+    { g: 'c', n: 'TVE Star (series)', id: '', hls: true, url: 'https://rtvelivestream-rtveplayplus.rtve.es/rtvesec/int/star_main_576.m3u8' },
+    { g: 'c', n: '24 Horas España', id: '', hls: true, url: 'https://rtvelivestream.rtve.es/rtvesec/24h/24h_main_dvr.m3u8' },
+    { g: 'c', n: 'DW Español', id: '', hls: true, url: 'https://dwamdstream104.akamaized.net/hls/live/2015530/dwstream104/master.m3u8' },
+    { g: 'c', n: 'France 24', id: '', hls: true, url: 'https://live.france24.com/hls/live/2037220-b/F24_ES_HI_HLS/master_5000.m3u8' },
     { g: 's', n: 'Luzu TV', id: 'UCTHaNTsP7hsVgBxARZTuajw' },
     { g: 's', n: 'Olga', id: 'UC7mJ2EDXFomeDIRFu5FtEbA' },
     { g: 'm', n: 'Quiero Música', id: 'UC_-fqnv3Rp8k9VJ06_aDIHg' },
@@ -1227,7 +1232,7 @@ var VERSION_RELOJ = '21';   // número corto, se ve en pantalla: subirlo en cada
   bajarVivos(); setInterval(bajarVivos, 15 * 60000);
   var h = '<div class="tvsec">&#128240; Noticias</div>', actualTV = -1, cargaTV = null, recargando = false;
   for (var i = 0; i < CANALES.length; i++) {
-    if (i > 0 && CANALES[i].g !== CANALES[i - 1].g) h += CANALES[i].g === 's'
+    if (i > 0 && CANALES[i].g !== CANALES[i - 1].g) h += CANALES[i].g === 'c' ? '<div class="tvsec">&#127916; Series, cultura y mundo</div>' : CANALES[i].g === 's'
       ? '<div class="tvsec">&#127908; Streaming <small style="color:#888">(en vivo solo cuando tienen programa)</small></div>'
       : '<div class="tvsec">&#127925; Música</div>';
     h += '<span class="rb" data-i="' + i + '">' + CANALES[i].n + '</span>';
@@ -1376,7 +1381,7 @@ var VERSION_RELOJ = '21';   // número corto, se ve en pantalla: subirlo en cada
   };
   // Lista de canales al costado, sin cortar el video que se está viendo
   function pintarLado() {
-    var h = '', nombres = { n: 'Noticias', s: 'Streaming', m: 'Música' };
+    var h = '', nombres = { n: 'Noticias', c: 'Series y mundo', s: 'Streaming', m: 'Música' };
     for (var i = 0; i < CANALES.length; i++) {
       if (i === 0 || CANALES[i].g !== CANALES[i - 1].g) h += '<div class="ls">' + nombres[CANALES[i].g] + '</div>';
       h += '<div class="lc' + (i === actualTV ? ' act' : '') + '" data-i="' + i + '">' + CANALES[i].n + '</div>';
