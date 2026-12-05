@@ -122,6 +122,10 @@ body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-f
 #tvladolista .lc{margin:.8vh 1vw;padding:2vh 1vw;border-radius:12px;background:#2a1f38;font-size:3.2vh;cursor:pointer}
 #tvladolista .lc.act{background:#1d5fa8}
 #tvladolista .ls{color:#aaa;font-size:2.6vh;margin:1.5vh 0 .3vh}
+#tvlimpiar{position:absolute;bottom:2vh;left:50%;width:36vh;margin-left:-18vh;text-align:center;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 0;font-size:3vh;z-index:12;cursor:pointer}
+#tvvolver{display:none;position:absolute;top:1vh;right:1vw;width:7vh;height:7vh;line-height:7vh;text-align:center;border-radius:50%;background:rgba(0,0,0,.35);color:rgba(255,255,255,.5);font-size:3vh;z-index:15;cursor:pointer}
+#tv.limpio #tvnombre,#tv.limpio #tvcerrar,#tv.limpio #tvcanales,#tv.limpio #tvant,#tv.limpio #tvsig,#tv.limpio #tvrec,#tv.limpio #tvlimpiar,#tv.limpio #tvajuste,#tv.limpio #tvlado{display:none !important}
+#tv.limpio #tvvolver{display:block}
 #tvrec{position:absolute;bottom:2vh;right:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12;cursor:pointer}
 .tvsec{color:#ccc;font-size:3.4vh;margin:2vh 0 .5vh;text-align:left;padding-left:9%}
 #tvnombre{position:absolute;top:1.5vh;left:2vw;background:rgba(40,40,40,.85);color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3vh;z-index:12}
@@ -202,7 +206,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
   <div id="tvlista"></div>
   <span class="rb" id="tvpcerrar" style="background:#333">Cerrar</span>
 </div>
-<div id="tv"><div id="tvnombre"></div><div id="tvcerrar">&#10005; Volver al reloj</div><div id="tvant" class="tvflecha">&#9664;</div><div id="tvsig" class="tvflecha">&#9654;</div><div id="tvrec">&#8635; Recargar</div><div id="tvcanales">&#9776; Canales</div><div id="tvlado"><div id="tvladoarriba" class="tvmover">&#9650;</div><div id="tvladolista"></div><div id="tvladoabajo" class="tvmover">&#9660;</div></div><div id="tvreint"><div style="font-size:9vh">&#8635;</div>Se trabó el video<br><span style="font-size:3vh;color:#ccc">Tocá acá para cargarlo de nuevo</span></div><div id="tvajuste"><span id="tvsube">&#9650;</span><span id="tvbaja">&#9660;</span></div><div id="tvcaja"></div></div>
+<div id="tv"><div id="tvnombre"></div><div id="tvcerrar">&#10005; Volver al reloj</div><div id="tvant" class="tvflecha">&#9664;</div><div id="tvsig" class="tvflecha">&#9654;</div><div id="tvrec">&#8635; Recargar</div><div id="tvlimpiar">&#9974; Pantalla completa</div><div id="tvvolver">&#9776;</div><div id="tvcanales">&#9776; Canales</div><div id="tvlado"><div id="tvladoarriba" class="tvmover">&#9650;</div><div id="tvladolista"></div><div id="tvladoabajo" class="tvmover">&#9660;</div></div><div id="tvreint"><div style="font-size:9vh">&#8635;</div>Se trabó el video<br><span style="font-size:3vh;color:#ccc">Tocá acá para cargarlo de nuevo</span></div><div id="tvajuste"><span id="tvsube">&#9650;</span><span id="tvbaja">&#9660;</span></div><div id="tvcaja"></div></div>
 <div id="uchip">&#8635; Hay una versión nueva: tocá para actualizar</div>
 <div id="kbox"><div style="margin-bottom:1vh">Falta la clave de familia (no se ven fotos, alarmas ni cumpleaños)</div><input type="text" id="kinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="clave"><span class="ab" id="kok" style="background:#0a6">Guardar</span></div>
 <div id="apanel">
@@ -1120,7 +1124,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-13';
+var VERSION_RELOJ = 'v-20261205-14';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1313,7 +1317,7 @@ var VERSION_RELOJ = 'v-20261205-13';
       if (est.ultimo && (ahora - est.ultimo) / 1000 > 10) { recargarSolo('dejó de responder'); return; }
     }, 1000);
   }
-  function cerrarTV() { clearTimeout(cargaTV); clearInterval(pedir); clearInterval(revisarTV); $('tvreint').style.display = 'none'; $('tvlado').style.display = 'none'; $('tv').style.display = 'none'; $('tvcaja').innerHTML = ''; }
+  function cerrarTV() { clearTimeout(cargaTV); clearInterval(pedir); clearInterval(revisarTV); $('tvreint').style.display = 'none'; $('tvlado').style.display = 'none'; $('tv').className = ''; $('tv').style.display = 'none'; $('tvcaja').innerHTML = ''; }
   window.cerrarTV = cerrarTV;
   $('tvchip').onclick = function (e) { cortar(e); bajarVivos(); $('tvpanel').style.display = 'block'; };
   $('tvpcerrar').onclick = function (e) { cortar(e); $('tvpanel').style.display = 'none'; };
@@ -1350,6 +1354,9 @@ var VERSION_RELOJ = 'v-20261205-13';
   function moverLado(d) { var l = $('tvladolista'); l.scrollTop += d * l.clientHeight * 0.7; }
   $('tvladoarriba').onclick = function (e) { cortar(e); moverLado(-1); };
   $('tvladoabajo').onclick = function (e) { cortar(e); moverLado(1); };
+  // Pantalla completa: solo el video; el botoncito tenue de arriba a la derecha vuelve a mostrar todo
+  $('tvlimpiar').onclick = function (e) { cortar(e); $('tvlado').style.display = 'none'; $('tv').className = 'limpio'; };
+  $('tvvolver').onclick = function (e) { cortar(e); $('tv').className = ''; };
   function ajustarTelefe(d) {
     var aj = 0; try { aj = parseInt(localStorage.getItem('telefeAjuste') || '0', 10) || 0; } catch (er) {}
     aj += d; try { localStorage.setItem('telefeAjuste', String(aj)); } catch (er) {}
