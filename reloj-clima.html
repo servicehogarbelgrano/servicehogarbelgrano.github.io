@@ -1111,7 +1111,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-6';
+var VERSION_RELOJ = 'v-20261205-7';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1201,8 +1201,9 @@ var VERSION_RELOJ = 'v-20261205-6';
     $('tvnombre').innerHTML = (c.g === 'm' ? '&#127925; ' : '&#128250; ') + c.n + ' <small style="color:#bbb">&middot; ' +
       (c.pagina ? 'sin sonido: tocá el parlante abajo a la izquierda del video' : 'si no arranca, tocá el video o &#8635;') + '</small>';
     // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
-    var v = vivos[c.n], src = c.url ? c.url : v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0'
-      : 'https://www.youtube.com/embed/live_stream?channel=' + c.id + '&autoplay=1&playsinline=1&rel=0';
+    var yt = '&enablejsapi=1&origin=' + encodeURIComponent(location.protocol + '//' + location.host);
+    var v = vivos[c.n], src = c.url ? c.url : v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0' + yt
+      : 'https://www.youtube.com/embed/live_stream?channel=' + c.id + '&autoplay=1&playsinline=1&rel=0' + yt;
     var html = '<iframe src="' + src + '" allow="autoplay; encrypted-media" allowfullscreen webkit-playsinline></iframe>';
     if (c.pagina) {
       // Telefe: se carga su página (a 1024 px de ancho) y se muestra recortada solo la parte del video, agrandada a la pantalla.
@@ -1214,16 +1215,41 @@ var VERSION_RELOJ = 'v-20261205-6';
     }
     $('tvajuste').style.display = c.pagina ? 'block' : 'none';
     // Pruebas en el iPad: crear el reproductor más tarde (fuera del toque) deja todo en negro;
-    // creado en el momento anda, pero a veces recién a la segunda. Por eso: se crea en el momento
-    // y, una sola vez, se vuelve a crear solo a los 3 segundos (como tocar Recargar).
+    // creado en el momento anda, pero a veces recién a la 2.ª, 3.ª o 4.ª vez. Por eso se crea en el
+    // momento y, si el reproductor de YouTube no da señales de vida en 7 s, se vuelve a crear solo
+    // (hasta 6 veces), como tocar Recargar.
     clearTimeout(cargaTV);
     $('tvcaja').innerHTML = html;
-    if (!recargando && !c.pagina) cargaTV = setTimeout(function () { if (actualTV === idx && $('tv').style.display === 'block') $('tvcaja').innerHTML = html; }, 3000);
     recargando = false;
+    vivoYT = false; intentoTV = 1;
+    if (!c.url) vigilar(idx, html);
     $('tv').style.display = 'block';
     try { localStorage.setItem('tvUltimo', c.n); } catch (er) {}
   }
-  function cerrarTV() { clearTimeout(cargaTV); $('tv').style.display = 'none'; $('tvcaja').innerHTML = ''; }
+  // ¿El reproductor de YouTube arrancó? Se le pide que mande noticias (postMessage); si no contesta, se recarga
+  var vivoYT = false, intentoTV = 0, pedir = null;
+  window.addEventListener('message', function (e) {
+    if (!/youtube\.com$/.test(String(e.origin).replace(/^https?:\/\//, ''))) return;
+    if (!vivoYT) { vivoYT = true; marcarCargado(); }
+  }, false);
+  function marcarCargado() { clearInterval(pedir); var n = $('tvnombre').getElementsByTagName('small')[0]; if (n && intentoTV > 1) n.innerHTML = '&middot; cargó al intento ' + intentoTV; }
+  function hablar() {
+    var f = $('tvcaja').getElementsByTagName('iframe')[0];
+    try { if (f && f.contentWindow) f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', '*'); } catch (e) {}
+  }
+  function vigilar(idx, html) {
+    clearInterval(pedir); pedir = setInterval(hablar, 1000);
+    clearTimeout(cargaTV);
+    cargaTV = setTimeout(function () {
+      if (vivoYT || actualTV !== idx || $('tv').style.display !== 'block') return;
+      if (intentoTV >= 6) { clearInterval(pedir); var n = $('tvnombre').getElementsByTagName('small')[0]; if (n) n.innerHTML = '&middot; no carga: probá &#8635; o otro canal'; return; }
+      intentoTV++;
+      var n2 = $('tvnombre').getElementsByTagName('small')[0]; if (n2) n2.innerHTML = '&middot; cargando... intento ' + intentoTV;
+      $('tvcaja').innerHTML = html;
+      vigilar(idx, html);
+    }, 7000);
+  }
+  function cerrarTV() { clearTimeout(cargaTV); clearInterval(pedir); $('tv').style.display = 'none'; $('tvcaja').innerHTML = ''; }
   window.cerrarTV = cerrarTV;
   $('tvchip').onclick = function (e) { cortar(e); bajarVivos(); $('tvpanel').style.display = 'block'; };
   $('tvpcerrar').onclick = function (e) { cortar(e); $('tvpanel').style.display = 'none'; };
