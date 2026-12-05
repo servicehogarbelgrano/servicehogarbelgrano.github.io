@@ -8,6 +8,15 @@ CANALES = [
     ("A24", "UCR9120YBAqMfntqgRTKmkjQ"),
     ("Canal 26", "UCrpMfcQNog595v5gAS-oUsQ"),
     ("TV Pública", "UCs231K71Bnu5295_x0MB5Pg"),
+    ("Quiero Música", "UC_-fqnv3Rp8k9VJ06_aDIHg"),
+    ("LN 104.9 Música", "UCwFdmeWekV3uGthAJENUu7A"),
+    ("Éxitos latinos", "UCV_-bBDBHoPC2yzd7QKjSWw"),
+    ("Cumbia", "UCKJTZ-XqjoGz8hwwq1vz7WQ"),
+    ("Salsa", "UCnz5F49FHMd35MRzNkhETdQ"),
+    ("70s y 80s", "UCCTVoz8uUBKn4TUKntJacng"),
+    ("Rock clásico", "UCx3H_0xNy6vB_RUtG-_7Hhw"),
+    ("Jazz piano", "UCJhjE7wbdYAae1G25m0tHAA"),
+    ("Lofi relax", "UCSJ4gkVC6NrvII8umztf0Ow"),
 ]
 
 def vivo(cid):
