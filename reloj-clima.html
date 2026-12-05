@@ -1108,7 +1108,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-3';
+var VERSION_RELOJ = 'v-20261205-4';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1148,6 +1148,7 @@ var VERSION_RELOJ = 'v-20261205-3';
     { g: 'n', n: 'A24', id: 'UCR9120YBAqMfntqgRTKmkjQ' },
     { g: 'n', n: 'Canal 26', id: 'UCrpMfcQNog595v5gAS-oUsQ' },
     { g: 'n', n: 'TV Pública', id: 'UCs231K71Bnu5295_x0MB5Pg' },
+    { g: 'n', n: 'El Trece', id: '', url: 'https://api.vodgc.net/player/v2/embed/playerId/PRZ9KU1515679151/contentId/1427089' },
     { g: 's', n: 'Luzu TV', id: 'UCTHaNTsP7hsVgBxARZTuajw' },
     { g: 's', n: 'Olga', id: 'UC7mJ2EDXFomeDIRFu5FtEbA' },
     { g: 'm', n: 'Quiero Música', id: 'UC_-fqnv3Rp8k9VJ06_aDIHg' },
@@ -1195,17 +1196,16 @@ var VERSION_RELOJ = 'v-20261205-3';
     $('tvpanel').style.display = 'none';
     $('tvnombre').innerHTML = (c.g === 'm' ? '&#127925; ' : '&#128250; ') + c.n + ' <small style="color:#bbb">&middot; si no arranca, tocá el video o &#8635;</small>';
     // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
-    var v = vivos[c.n], src = v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0'
+    var v = vivos[c.n], src = c.url ? c.url : v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0'
       : 'https://www.youtube.com/embed/live_stream?channel=' + c.id + '&autoplay=1&playsinline=1&rel=0';
-    // cambio de canal: el reproductor se crea enseguida (con el toque), como andaba antes.
-    // Recargar: se vacía, se espera un poco y se vuelve a crear igual (como "ir y volver").
     var html = '<iframe src="' + src + '" allow="autoplay; encrypted-media" allowfullscreen webkit-playsinline></iframe>';
-    // En el iPad el canal anda a la segunda (con Recargar): por eso siempre se carga como Recargar,
-    // vaciando y creando el reproductor 1,5 s después
+    // Pruebas en el iPad: crear el reproductor más tarde (fuera del toque) deja todo en negro;
+    // creado en el momento anda, pero a veces recién a la segunda. Por eso: se crea en el momento
+    // y, una sola vez, se vuelve a crear solo a los 3 segundos (como tocar Recargar).
     clearTimeout(cargaTV);
+    $('tvcaja').innerHTML = html;
+    if (!recargando) cargaTV = setTimeout(function () { if (actualTV === idx && $('tv').style.display === 'block') $('tvcaja').innerHTML = html; }, 3000);
     recargando = false;
-    $('tvcaja').innerHTML = '';
-    cargaTV = setTimeout(function () { $('tvcaja').innerHTML = html; }, 1500);
     $('tv').style.display = 'block';
     try { localStorage.setItem('tvUltimo', c.n); } catch (er) {}
   }
@@ -1217,7 +1217,13 @@ var VERSION_RELOJ = 'v-20261205-3';
   // cambiar de canal con las flechas (el video de YouTube se queda con los deslizamientos, por eso van botones)
   $('tvant').onclick = function (e) { cortar(e); ver((actualTV - 1 + CANALES.length) % CANALES.length); };
   $('tvsig').onclick = function (e) { cortar(e); ver((actualTV + 1) % CANALES.length); };
-  $('tvrec').onclick = function (e) { cortar(e); if (actualTV >= 0) { recargando = true; ver(actualTV); } };
+  $('tvrec').onclick = function (e) {
+    cortar(e); if (actualTV < 0) return;
+    // que se note el toque
+    var b = $('tvrec'); b.innerHTML = '&#8635; Recargando...'; b.style.background = '#1d5fa8';
+    setTimeout(function () { b.innerHTML = '&#8635; Recargar'; b.style.background = ''; }, 1500);
+    recargando = true; ver(actualTV);
+  };
   // ubicar el botón al lado de la radio
   function ubicarTV() { var r = $('rchip'); if (r) $('tvchip').style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px'; }
   ubicarTV(); setTimeout(ubicarTV, 600); setInterval(ubicarTV, 2000);
