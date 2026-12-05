@@ -1111,7 +1111,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-8';
+var VERSION_RELOJ = 'v-20261205-9';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1203,7 +1203,7 @@ var VERSION_RELOJ = 'v-20261205-8';
     try { if (window.cerrarFotos) window.cerrarFotos(); } catch (er) {}
     $('tvpanel').style.display = 'none';
     $('tvnombre').innerHTML = (c.g === 'm' ? '&#127925; ' : '&#128250; ') + c.n + ' <small style="color:#bbb">&middot; ' +
-      (c.pagina ? 'sin sonido: tocá el parlante abajo a la izquierda del video' : 'si no arranca, tocá el video o &#8635;') + '</small>';
+      (c.pagina ? 'sin sonido: tocá el parlante abajo a la izquierda del video' : c.url ? 'si no se escucha, tocá el video (aparece "Activar sonido")' : 'si no arranca, tocá el video o &#8635;') + '</small>';
     // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
     var yt = '&enablejsapi=1&origin=' + encodeURIComponent(location.protocol + '//' + location.host);
     var v = vivos[c.n], src = c.url ? c.url : v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0' + yt
@@ -1225,35 +1225,69 @@ var VERSION_RELOJ = 'v-20261205-8';
     clearTimeout(cargaTV);
     $('tvcaja').innerHTML = html;
     recargando = false;
-    vivoYT = false; intentoTV = 1;
-    if (!c.url) vigilar(idx, html);
+    intentoTV = 0;
+    if (!c.url) vigilar(idx, html); else { clearInterval(revisarTV); clearInterval(pedir); }
     $('tv').style.display = 'block';
     try { localStorage.setItem('tvUltimo', c.n); } catch (er) {}
   }
-  // ¿El reproductor de YouTube arrancó? Se le pide que mande noticias (postMessage); si no contesta, se recarga
-  var vivoYT = false, intentoTV = 0, pedir = null;
+  // Vigilancia del reproductor de YouTube: escucha su estado (postMessage) y lo recarga solo si
+  // no responde, si se queda cargando, si se congela la imagen o si da error. Hasta 6 recargas.
+  // Si está esperando que lo toquen (iPad no deja arrancar solo), NO recarga: avisa "tocá el video".
+  var vivoYT = false, intentoTV = 0, pedir = null, revisarTV = null, htmlTV = '', idxTV = -1;
+  var est = { estado: null, t: -1, quieto: 0, desde: 0, ultimo: 0, error: false };
+  function avisoTV(t) { var n = $('tvnombre').getElementsByTagName('small')[0]; if (n) n.innerHTML = '&middot; ' + t; }
   window.addEventListener('message', function (e) {
     if (!/youtube\.com$/.test(String(e.origin).replace(/^https?:\/\//, ''))) return;
-    if (!vivoYT) { vivoYT = true; marcarCargado(); }
+    var d = null; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+    if (!d) return;
+    vivoYT = true; est.ultimo = new Date().getTime();
+    if (d.event === 'onError') est.error = true;
+    var inf = d.info || {};
+    if (d.event === 'onStateChange' && typeof d.info === 'number') inf = { playerState: d.info };
+    if (typeof inf.playerState === 'number' && inf.playerState !== est.estado) { est.estado = inf.playerState; est.desde = new Date().getTime(); }
+    if (typeof inf.currentTime === 'number') {
+      if (inf.currentTime !== est.t) { est.t = inf.currentTime; est.quieto = 0; }
+    }
+    if (d.event === 'onReady') {
+      // calidad media: más liviano para el iPad 4
+      mandarYT('setPlaybackQuality', ['medium']);
+    }
   }, false);
-  function marcarCargado() { clearInterval(pedir); var n = $('tvnombre').getElementsByTagName('small')[0]; if (n && intentoTV > 1) n.innerHTML = '&middot; cargó al intento ' + intentoTV; }
+  function mandarYT(func, args) {
+    var f = $('tvcaja').getElementsByTagName('iframe')[0];
+    try { if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*'); } catch (e) {}
+  }
   function hablar() {
     var f = $('tvcaja').getElementsByTagName('iframe')[0];
     try { if (f && f.contentWindow) f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}', '*'); } catch (e) {}
   }
-  function vigilar(idx, html) {
-    clearInterval(pedir); pedir = setInterval(hablar, 1000);
-    clearTimeout(cargaTV);
-    cargaTV = setTimeout(function () {
-      if (vivoYT || actualTV !== idx || $('tv').style.display !== 'block') return;
-      if (intentoTV >= 6) { clearInterval(pedir); var n = $('tvnombre').getElementsByTagName('small')[0]; if (n) n.innerHTML = '&middot; no carga: probá &#8635; o otro canal'; return; }
-      intentoTV++;
-      var n2 = $('tvnombre').getElementsByTagName('small')[0]; if (n2) n2.innerHTML = '&middot; cargando... intento ' + intentoTV;
-      $('tvcaja').innerHTML = html;
-      vigilar(idx, html);
-    }, 7000);
+  function recargarSolo(motivo) {
+    if (intentoTV >= 6) { avisoTV('no carga: probá &#8635; o otro canal'); clearInterval(revisarTV); return; }
+    intentoTV++;
+    avisoTV('recargando (' + motivo + ')... intento ' + intentoTV);
+    vivoYT = false; est = { estado: null, t: -1, quieto: 0, desde: new Date().getTime(), ultimo: 0, error: false };
+    $('tvcaja').innerHTML = htmlTV;
   }
-  function cerrarTV() { clearTimeout(cargaTV); clearInterval(pedir); $('tv').style.display = 'none'; $('tvcaja').innerHTML = ''; }
+  function vigilar(idx, html) {
+    htmlTV = html; idxTV = idx;
+    vivoYT = false; est = { estado: null, t: -1, quieto: 0, desde: new Date().getTime(), ultimo: 0, error: false };
+    var inicio = new Date().getTime(), okAvisado = false;
+    clearInterval(pedir); pedir = setInterval(hablar, 1000);
+    clearInterval(revisarTV);
+    revisarTV = setInterval(function () {
+      if (actualTV !== idxTV || $('tv').style.display !== 'block') { clearInterval(revisarTV); clearInterval(pedir); return; }
+      var ahora = new Date().getTime(), en = (ahora - est.desde) / 1000;
+      if (est.estado === 1) est.quieto++;          // "reproduciendo": contar segundos sin que avance el tiempo
+      if (!vivoYT) { if ((ahora - inicio) / 1000 > 8 && (ahora - est.desde) / 1000 > 8) recargarSolo('no responde'); return; }
+      if (est.error) { recargarSolo('error'); return; }
+      if (est.estado === 1 && est.quieto <= 2) { if (!okAvisado) { okAvisado = true; avisoTV(intentoTV > 0 ? 'cargó al intento ' + (intentoTV + 1) : 'en vivo'); } return; }
+      if (est.estado === 1 && est.quieto > 8) { recargarSolo('imagen congelada'); return; }
+      if (est.estado === 3 && en > 12) { recargarSolo('se quedó cargando'); return; }
+      if ((est.estado === -1 || est.estado === 5) && en > 3) { avisoTV('tocá el video para que arranque'); return; }
+      if (est.ultimo && (ahora - est.ultimo) / 1000 > 10) { recargarSolo('dejó de responder'); return; }
+    }, 1000);
+  }
+  function cerrarTV() { clearTimeout(cargaTV); clearInterval(pedir); clearInterval(revisarTV); $('tv').style.display = 'none'; $('tvcaja').innerHTML = ''; }
   window.cerrarTV = cerrarTV;
   $('tvchip').onclick = function (e) { cortar(e); bajarVivos(); $('tvpanel').style.display = 'block'; };
   $('tvpcerrar').onclick = function (e) { cortar(e); $('tvpanel').style.display = 'none'; };
