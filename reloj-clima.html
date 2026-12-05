@@ -1112,7 +1112,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-11';
+var VERSION_RELOJ = 'v-20261205-12';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1299,7 +1299,9 @@ var VERSION_RELOJ = 'v-20261205-11';
       if (est.estado === 1 && est.quieto <= 2) { if (!okAvisado) { okAvisado = true; avisoTV(intentoTV > 0 ? 'cargó al intento ' + (intentoTV + 1) : 'en vivo'); } return; }
       if (est.estado === 1 && est.quieto > 8) { recargarSolo('imagen congelada'); return; }
       if (est.estado === 3 && en > 12) { recargarSolo('se quedó cargando'); return; }
-      if ((est.estado === -1 || est.estado === 5) && en > 3) { avisoTV('tocá el video para que arranque'); return; }
+      // sin arrancar: se avisa un momento y, si sigue igual (en el iPad tocarlo a veces no hace nada), se recarga
+      if ((est.estado === -1 || est.estado === 5) && en > 8) { recargarSolo('no arrancó'); return; }
+      if ((est.estado === -1 || est.estado === 5) && en > 3) { avisoTV('tocá el video; si no arranca, se recarga solo'); return; }
       if (est.ultimo && (ahora - est.ultimo) / 1000 > 10) { recargarSolo('dejó de responder'); return; }
     }, 1000);
   }
