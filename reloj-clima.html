@@ -100,6 +100,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:
 body.noche #wrap,body.noche #fchip,body.noche #rchip,body.noche #tchip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4);filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(.4)}
 @media (orientation:portrait){#wrap{padding-top:9vh}}
 #activar{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:rgba(0,0,0,.82);color:#fff;text-align:center;padding-top:25vh;font-size:6vh;cursor:pointer}
+#camchip{position:fixed;right:1vw;bottom:8vh;width:9vh;height:9vh;line-height:9vh;text-align:center;border-radius:50%;background:rgba(29,95,168,.9);color:#fff;font-size:4.5vh;text-decoration:none;z-index:15}
 #uchip{position:fixed;bottom:.8vh;right:1vw;background:#222;color:#999;border:1px solid #444;border-radius:30px;padding:.6vh 1.8vw;font-size:2.6vh;z-index:6;cursor:pointer}
 #uchip.nueva{background:#1d5fa8;border-color:#4a8ad6;color:#fff;font-size:3vh;padding:1vh 2.5vw}
 #tvchip{position:fixed;top:1.5vh;left:45vw;background:#222;color:#fff;border-radius:30px;padding:1.2vh 3vw;font-size:3.6vw;z-index:5;border:1px solid #444;cursor:pointer}
@@ -211,6 +212,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 </div>
 <div id="tv"><div id="tvnombre"></div><div id="tvcerrar">&#10005; Volver al reloj</div><div id="tvant" class="tvflecha">&#9664;</div><div id="tvsig" class="tvflecha">&#9654;</div><div id="tvrec">&#8635; Recargar</div><a id="tvyt" href="#" target="_blank">&#9654; Abrir en YouTube</a><div id="tvlimpiar">&#9974; Pantalla completa</div><div id="tvvolver">&#9776;</div><div id="tvcanales">&#9776; Canales</div><div id="tvlado"><div id="tvladoarriba" class="tvmover">&#9650;</div><div id="tvladolista"></div><div id="tvladoabajo" class="tvmover">&#9660;</div></div><div id="tvreint"><div style="font-size:9vh">&#8635;</div>Se trabó el video<br><span style="font-size:3vh;color:#ccc">Tocá acá para cargarlo de nuevo</span></div><div id="tvajuste"><span id="tvsube">&#9650;</span><span id="tvbaja">&#9660;</span></div><div id="tvcaja"></div></div>
 <div id="uchip"></div>
+<a id="camchip" href="http://192.168.1.92/local/camara.html">&#128247;</a>
 <div id="kbox"><div style="margin-bottom:1vh">Falta la clave de familia (no se ven fotos, alarmas ni cumpleaños)</div><input type="text" id="kinput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="clave"><span class="ab" id="kok" style="background:#0a6">Guardar</span></div>
 <div id="apanel">
   <div style="font-size:5vh" id="atitulo">&#9200; Alarmas</div>
@@ -1127,7 +1129,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = '25';   // número corto, se ve en pantalla: subirlo en cada cambio
+var VERSION_RELOJ = '26';   // número corto, se ve en pantalla: subirlo en cada cambio
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1427,6 +1429,14 @@ var VERSION_RELOJ = '25';   // número corto, se ve en pantalla: subirlo en cada
   // ubicar el botón al lado de la radio
   function ubicarTV() { var r = $('rchip'); if (r) $('tvchip').style.left = (r.offsetLeft + r.offsetWidth + 10) + 'px'; }
   ubicarTV(); setTimeout(ubicarTV, 600); setInterval(ubicarTV, 2000);
+})();
+</script>
+<script>
+// Botón de cámara (página del Home, en la red de casa). Dentro del panel del Home ya hay uno propio.
+(function () {
+  var cc = document.getElementById('camchip');
+  if (window.parent !== window) cc.style.display = 'none';
+  else cc.addEventListener('click', function (e) { e.stopPropagation(); }, false);
 })();
 </script>
 </body>
