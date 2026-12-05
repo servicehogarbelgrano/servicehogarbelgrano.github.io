@@ -1124,7 +1124,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-14';
+var VERSION_RELOJ = 'v-20261205-15';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1159,6 +1159,7 @@ var VERSION_RELOJ = 'v-20261205-14';
 (function () {
   var CANALES = [
     { g: 'n', n: 'TN', id: 'UCj6PcyLvpnIRT_2W_mwa9Aw' },
+    { g: 'n', n: 'TN directo', id: '', url: 'https://api.vodgc.net/player/v2/embed/playerId/HKA9Y71614802794/contentId/1363280' },
     { g: 'n', n: 'C5N', id: 'UCFgk2Q2mVO1BklRQhSv6p0w' },
     { g: 'n', n: 'LN+', id: 'UCba3hpU7EFBSk817y9qZkiA' },
     { g: 'n', n: 'A24', id: 'UCR9120YBAqMfntqgRTKmkjQ' },
@@ -1216,7 +1217,7 @@ var VERSION_RELOJ = 'v-20261205-14';
     try { if (window.cerrarFotos) window.cerrarFotos(); } catch (er) {}
     $('tvpanel').style.display = 'none';
     $('tvnombre').innerHTML = (c.g === 'm' ? '&#127925; ' : '&#128250; ') + c.n + ' <small style="color:#bbb">&middot; ' +
-      (c.pagina ? 'sin sonido: tocá el parlante abajo a la izquierda del video' : c.url ? 'si no se escucha, tocá el video (aparece "Activar sonido")' : 'si no arranca, tocá el video o &#8635;') + '</small>';
+      (c.pagina ? 'sin sonido: tocá el parlante abajo a la izquierda del video' : c.url ? 'tocá el video para arrancar o escuchar' : 'si no arranca, tocá el video o &#8635;') + '</small>';
     // el código del vivo de cada canal lo actualiza cada media hora tv.json (GitHub); si no está, se usa el vivo del canal
     var yt = '&enablejsapi=1&origin=' + encodeURIComponent(location.protocol + '//' + location.host);
     var v = vivos[c.n], src = c.url ? c.url : v ? 'https://www.youtube.com/embed/' + v + '?autoplay=1&playsinline=1&rel=0' + yt
