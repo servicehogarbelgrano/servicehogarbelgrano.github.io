@@ -1126,7 +1126,7 @@ body.noche #achip{-webkit-filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-4
 <script>
 // Actualización sola: el ícono de la pantalla de inicio guarda la página vieja.
 // Cada 5 minutos baja la página de nuevo; si cambió la versión, recarga (solo si no está sonando nada).
-var VERSION_RELOJ = 'v-20261205-19';
+var VERSION_RELOJ = 'v-20261205-20';
 (function () {
   function ocupado() {
     try { if (window.radioSonando && window.radioSonando()) return true; } catch (e) {}
@@ -1162,7 +1162,7 @@ var VERSION_RELOJ = 'v-20261205-19';
   var CANALES = [
     { g: 'n', n: 'TN', id: 'UCj6PcyLvpnIRT_2W_mwa9Aw' },
     { g: 'n', n: 'TN 2', id: '', url: 'https://api.vodgc.net/player/v2/embed/playerId/HKA9Y71614802794/contentId/1363280' },
-    { g: 'n', n: 'C5N', id: 'UCFgk2Q2mVO1BklRQhSv6p0w' },
+    { g: 'n', n: 'C5N', id: 'UCFgk2Q2mVO1BklRQhSv6p0w', chico: true },
     { g: 'n', n: 'LN+', id: 'UCba3hpU7EFBSk817y9qZkiA' },
     { g: 'n', n: 'A24', id: 'UCR9120YBAqMfntqgRTKmkjQ' },
     { g: 'n', n: 'Canal 26', id: 'UCrpMfcQNog595v5gAS-oUsQ' },
@@ -1238,6 +1238,13 @@ var VERSION_RELOJ = 'v-20261205-19';
     }
     // señales directas (HLS): el reproductor propio del iPad, sin YouTube
     if (c.hls) html = '<video src="' + c.url + '" controls autoplay playsinline webkit-playsinline></video>';
+    if (c.chico) {
+      // YouTube elige la calidad según el tamaño del reproductor: se crea chico y se agranda a la pantalla,
+      // así manda un video más liviano
+      var K = Math.min(window.innerWidth / 427, window.innerHeight / 240), tk = 'scale(' + K.toFixed(3) + ')';
+      html = '<div style="position:absolute;left:50%;top:50%;width:427px;height:240px;margin-left:-213px;margin-top:-120px;-webkit-transform:' + tk + ';transform:' + tk + '">' +
+        '<iframe src="' + src + '" style="width:427px;height:240px;border:0" allow="autoplay; encrypted-media" allowfullscreen webkit-playsinline></iframe></div>';
+    }
     $('tvajuste').style.display = c.pagina ? 'block' : 'none';
     // los canales de YouTube se pueden abrir en la página de YouTube (Safari), donde el aviso se ve y se salta
     $('tvyt').style.display = c.url ? 'none' : 'block';
