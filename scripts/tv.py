@@ -11,6 +11,7 @@ CANALES = [
     ("Canal 9", "UCUT4NmGqjrVpKf2JyiS_bbA"),
     ("Crónica TV", "UCT7KFGv6s2a-rh2Jq8ZdM1g"),
     ("Canal de la Ciudad", "UCOV_Vx1baZJY9Tfvgm-UI3w"),
+    ("Pelis de acción", "UC9siLvJBvmESA3zNS9Jnxbw"),
     ("Luzu TV", "UCTHaNTsP7hsVgBxARZTuajw"),
     ("Olga", "UC7mJ2EDXFomeDIRFu5FtEbA"),
     ("Quiero Música", "UC_-fqnv3Rp8k9VJ06_aDIHg"),
